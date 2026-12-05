@@ -6,7 +6,7 @@ import threading
 import time
 import tkinter as tk
 
-from bosstimer import app, core, room
+from bosstimer import app, core, items, room
 
 KEY = "#010203"                      # cor "furada": transparente e não pega clique
 PANEL, BORDER = "#0a0d16", "#38336a"
@@ -15,7 +15,6 @@ TXT, MUT = "#eef1f8", "#9aa4bd"
 BTN, BTN_HOT = "#1f1e3b", "#322e5c"
 FONT = ("Segoe UI", 9)
 MONO = ("Consolas", 14, "bold")
-NEAR = 60                            # faltando menos que isto (s) o timer fica âmbar
 
 
 _ICONS = {}
@@ -69,8 +68,11 @@ class Overlay:
         self.cfg, self.bosses = cfg, bosses
         self.timers = core.Timers(core.USER / "timers.json", me=cfg["client_id"])
         self.timers.respawn_by_id = {b["id"]: b["respawn_s"] for b in bosses}
-        self.pub = room.Publisher(lambda: room.parse_room(self.cfg["room"]), self.timers.wire)
-        self.recv = room.Receiver(lambda: room.parse_room(self.cfg["room"]), self.on_remote)
+        self.pub = room.Publisher(self.code, self.timers.wire)
+        self.recv = room.Receiver(self.code, self.on_remote)
+        self.index = items.ItemIndex()
+        self.watch = items.ItemWatcher(self.index, lambda: self.cfg["window_title"])
+        self.settings = None
         self.scanner = app.Scanner(cfg, bosses, maps, self.timers, lambda b: self.pub.kick.set())
         self.alerted = set()
         try:
@@ -82,9 +84,12 @@ class Overlay:
         self.open_panel = None
 
         r = self.root = tk.Tk()
+        self.base_scaling = r.winfo_fpixels("1i") / 72
+        self.sc = max(0.5, cfg["ui_scale"] / 100)
+        r.tk.call("tk", "scaling", self.base_scaling * self.sc)
         r.title("Boss Timer")
         r.overrideredirect(True)
-        r.attributes("-topmost", True, "-alpha", cfg["opacity"] / 100, "-transparentcolor", KEY)
+        r.attributes("-topmost", cfg["topmost"], "-alpha", cfg["opacity"] / 100, "-transparentcolor", KEY)
         r.configure(bg=KEY)
         r.geometry(cfg.get("pos", "+40+200"))
         self.box = tk.Frame(r, bg=KEY)
@@ -114,9 +119,13 @@ class Overlay:
             core.hide_from_capture(core.user32.GetParent(r.winfo_id()) or r.winfo_id())
         self.pub.start()
         self.recv.start()
+        self.watch.start()
         self.scanner.start()
         self.tick()
-        self.poll_shift()
+        self.poll_keys()
+
+    def px(self, n):
+        return max(8, round(n * self.sc))
 
     # ---------- construção ----------
     def panel_frame(self, pack=True):
@@ -146,6 +155,7 @@ class Overlay:
                                    fg=WARN, anchor="w", cursor="hand2", font=("Segoe UI", 9, "bold"), activebackground=BTN_HOT)
         self.group_btn.pack(side="left", fill="x", expand=True, padx=2)
         self.btn(top, "+ Chefe", lambda: self.toggle("list")).pack(side="left", padx=2, pady=3)
+        self.btn(top, "⚙", self.open_settings).pack(side="left", padx=2)
         self.sound_btn = self.btn(top, "🔔", self.toggle_sound)
         self.sound_btn.pack(side="left", padx=2)
         self.btn(top, "◐", lambda: self.toggle("opac")).pack(side="left", padx=2)
@@ -189,7 +199,7 @@ class Overlay:
         self.leg.pack(fill="x", padx=8)
         wrap = tk.Frame(f, bg=PANEL)
         wrap.pack(fill="x", padx=6, pady=3)
-        self.canvas = tk.Canvas(wrap, bg=PANEL, height=270, width=330, highlightthickness=0, bd=0)
+        self.canvas = tk.Canvas(wrap, bg=PANEL, height=self.px(270), width=self.px(330), highlightthickness=0, bd=0)
         sb = tk.Scrollbar(wrap, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=sb.set)
         self.canvas.pack(side="left", fill="x", expand=True)
@@ -270,7 +280,8 @@ class Overlay:
 
     # grupo
     def code(self):
-        return room.parse_room(self.cfg["room"])
+        """Código do grupo atual; vazio se não há grupo ou se ele já expirou (24 h)."""
+        return room.active(room.parse_room(self.cfg["room"]))
 
     def link(self):
         return f"{app.SITE}/#/boss-party/{self.code()}"
@@ -298,20 +309,21 @@ class Overlay:
         webbrowser.open(self.link() if self.code() else f"{app.SITE}/#/boss-party")
 
     def create_group(self):
-        """Grupo novo e privado: código aleatório de 12 caracteres (o link é o segredo; não precisa de conta)."""
-        import secrets
-        self.cfg["room"] = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12))
+        """Grupo novo e privado: código aleatório de 12 caracteres + hora de criação. Vale por 24 horas."""
+        self.cfg["room"] = room.new_code()
         self.save_cfg()
         self.pub.kick.set()
         self.refresh_group()
-        self.copy_text(self.cfg["room"], "Grupo criado. Código copiado: mande para os amigos.")
+        self.copy_text(self.cfg["room"], "Grupo criado (vale 24 h). Código copiado: mande para os amigos.")
 
     def ask_room(self):
         from tkinter import simpledialog
         v = simpledialog.askstring("Entrar no grupo", "Cole o código ou o link do grupo:", parent=self.root)
         if v:
             code = room.parse_room(v)
-            if 8 <= len(code) <= 24 and code.isalnum():
+            if 8 <= len(code) <= 24 and code.isalnum() and not room.active(code):
+                self.say("Este grupo expirou (os grupos duram 24 horas). Peça um código novo.")
+            elif 8 <= len(code) <= 24 and code.isalnum():
                 self.cfg["room"] = code
                 self.save_cfg()
                 self.pub.kick.set()
@@ -328,8 +340,8 @@ class Overlay:
 
     def refresh_group(self):
         if self.code():
-            self.group_info.config(text=f"Grupo privado · código {self.code()}\nQuem tem o código vê e edita a lista. "
-                                        f"Não publique em lugar aberto.")
+            self.group_info.config(text=f"Grupo privado · código {self.code()}\nExpira em {room.left_text(room.expires_at(self.code()) - time.time())}. "
+                                        f"Quem tem o código vê e edita a lista. Não publique em lugar aberto.")
         else:
             self.group_info.config(text="Sem grupo. Crie um (código novo) ou entre com o código/link de um amigo.\nNão precisa de conta.")
 
@@ -359,7 +371,7 @@ class Overlay:
             row = tk.Frame(self.inner, bg=PANEL, cursor="hand2")
             row.boss_id = b["id"]
             row.pack(fill="x")
-            img = tk.Label(row, image=icon(b["id"], 32), bg=PANEL)
+            img = tk.Label(row, image=icon(b["id"], self.px(32)), bg=PANEL)
             img.pack(side="left", padx=(4, 6), pady=1)
             txt = tk.Frame(row, bg=PANEL)
             txt.pack(side="left", fill="x", expand=True)
@@ -410,7 +422,7 @@ class Overlay:
             body.pack(side="left", fill="x", expand=True)
             top = tk.Frame(body, bg=PANEL)
             top.pack(fill="x", padx=6, pady=(3, 0))
-            tk.Label(top, image=icon(t["boss_id"], 32), bg=PANEL).pack(side="left", padx=(0, 6))
+            tk.Label(top, image=icon(t["boss_id"], self.px(32)), bg=PANEL).pack(side="left", padx=(0, 6))
             names = tk.Frame(top, bg=PANEL)
             names.pack(side="left", fill="x", expand=True)
             tk.Label(names, text=t["name"], bg=PANEL, fg=TXT, font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x")
@@ -459,79 +471,309 @@ class Overlay:
                         self.alerted.add(k)
                         threading.Thread(target=self.beep, daemon=True).start()
                 else:
-                    near = left <= NEAR
+                    near = left <= self.cfg['near_seconds']
                     w["time"].config(text=hhmmss(left), fg=WARN if near else TXT, font=MONO)
                     w["fill"].place(relwidth=max(0, min(1, 1 - left / tot))); w["fill"].config(bg=WARN if near else base)
                     w["card"].config(highlightbackground="#a8844a" if near else BORDER)
 
-    # ---------- drops (Shift sobre um chefe) ----------
+    # ---------- teclas: drops do boss e info do item (Shift por padrão, configurável) ----------
+    KEYS = {"shift": 0x10, "ctrl": 0x11, "alt": 0x12}
+
+    def key_down(self, name):
+        vk = self.KEYS.get(name)
+        return bool(vk and core.user32.GetAsyncKeyState(vk) & 0x8000)
+
     def boss_under(self, x, y):
         try:
             w = self.root.winfo_containing(x, y)
         except (KeyError, tk.TclError):
-            return None
+            return None, False
+        over = w is not None
         while w is not None:
             bid = getattr(w, "boss_id", None)
             if bid:
-                return bid
+                return bid, True
             w = w.master
-        return None
+        return None, over
 
-    def poll_shift(self):
+    def poll_keys(self):
         try:
-            shift = bool(core.user32.GetAsyncKeyState(0x10) & 0x8000)
             x, y = self.root.winfo_pointerxy()
-            bid = self.boss_under(x, y) if shift else None
-            if bid:
-                self.show_tip(bid, x, y)
+            bid, over = self.boss_under(x, y)
+            if bid and self.key_down(self.cfg["drops_key"]):
+                self.watch.request = None
+                self.show_tip(("boss", bid), x, y)
+            elif not over and self.key_down(self.cfg["item_key"]):
+                self.watch.request = (x, y)
+                res = self.watch.result
+                if res and abs(res[1][0] - x) < 90 and abs(res[1][1] - y) < 90 and time.time() - res[2] < 3:
+                    self.show_tip(("item", res[0]["g"] or res[0]["en"]), x, y, res[0])
+                else:
+                    self.hide_tip()
             else:
+                self.watch.request = None
                 self.hide_tip()
         except Exception:
             self.hide_tip()
-        self.root.after(80, self.poll_shift)
+        self.root.after(80, self.poll_keys)
 
     def hide_tip(self):
         if self.tip is not None:
             self.tip.destroy()
             self.tip, self.tip_boss = None, None
 
-    def show_tip(self, bid, x, y):
-        if self.tip is None or self.tip_boss != bid:
-            self.hide_tip()
-            self.tip_boss = bid
-            boss = next((b for b in self.bosses if b["id"] == bid), None)
-            t = self.tip = tk.Toplevel(self.root)
-            t.overrideredirect(True)
-            t.attributes("-topmost", True, "-alpha", 0.97)
-            f = tk.Frame(t, bg=PANEL, highlightthickness=1, highlightbackground=ACC)
-            f.pack()
-            head = tk.Frame(f, bg=PANEL)
-            head.pack(fill="x", padx=8, pady=(6, 2))
-            tk.Label(head, image=icon(bid, 32), bg=PANEL).pack(side="left", padx=(0, 6))
-            tk.Label(head, text=boss["name"] if boss else "?", bg=PANEL, fg=TXT, font=("Segoe UI", 10, "bold")).pack(side="left")
-            drops = self.drops.get(str(bid), [])
-            tk.Label(f, text="Drops (iguais aos do site)" if drops else "Sem drops cadastrados no site", bg=PANEL, fg=MUT,
-                     font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=8)
-            for d in sorted(drops, key=lambda d: -float(d["c"] or 0))[:16]:
-                row = tk.Frame(f, bg=PANEL)
-                row.pack(fill="x", padx=8, pady=1)
-                tk.Label(row, image=item_icon(d["g"]) if d.get("g") else "", width=20, bg=PANEL).pack(side="left")
-                name = d["n"] if len(d["n"]) <= 30 else d["n"][:29] + "…"
-                tk.Label(row, text=name + (f"  x{d['q']}" if (d.get("q") or 1) > 1 else ""), bg=PANEL, fg=TXT, font=FONT,
-                         anchor="w").pack(side="left", padx=6, fill="x", expand=True)
-                c = float(d["c"] or 0)
-                tk.Label(row, text=pct(c), bg=PANEL, fg=OK if c >= 20 else WARN if c >= 2 else MUT,
-                         font=("Consolas", 9, "bold"), width=8, anchor="e").pack(side="right")
-            if len(drops) > 16:
-                tk.Label(f, text=f"+ {len(drops) - 16} drops menores no site", bg=PANEL, fg=MUT, font=("Segoe UI", 8)).pack(pady=(2, 0))
-            tk.Frame(f, bg=PANEL, height=6).pack()
-        t = self.tip
+    def tip_window(self):
+        t = tk.Toplevel(self.root)
+        t.overrideredirect(True)
+        t.attributes("-topmost", True, "-alpha", 0.97)
+        f = tk.Frame(t, bg=PANEL, highlightthickness=1, highlightbackground=ACC)
+        f.pack()
+        t.update_idletasks()
+        core.hide_from_capture(core.user32.GetParent(t.winfo_id()) or t.winfo_id())   # o OCR do tooltip do jogo não lê este
+        return t, f
+
+    def place_tip(self, t, x, y, prefer_left=False):
         t.update_idletasks()
         w, h = t.winfo_reqwidth(), t.winfo_reqheight()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        px = x + 20 if x + 20 + w < sw else x - w - 20
+        if prefer_left:
+            px = x - w - 24 if x - w - 24 > 0 else x + 24
+        else:
+            px = x + 20 if x + 20 + w < sw else x - w - 20
         py = y + 20 if y + 20 + h < sh else max(0, sh - h - 10)
         t.geometry(f"+{max(0, px)}+{py}")
+
+    def show_tip(self, key, x, y, item=None):
+        if self.tip is None or self.tip_boss != key:
+            self.hide_tip()
+            self.tip_boss = key
+            self.tip, f = self.tip_window()
+            if key[0] == "boss":
+                self.build_boss_tip(f, key[1])
+            else:
+                self.build_item_tip(f, item)
+        self.place_tip(self.tip, x, y, prefer_left=key[0] == "item")
+
+    def build_boss_tip(self, f, bid):
+        boss = next((b for b in self.bosses if b["id"] == bid), None)
+        head = tk.Frame(f, bg=PANEL)
+        head.pack(fill="x", padx=8, pady=(6, 2))
+        tk.Label(head, image=icon(bid, self.px(32)), bg=PANEL).pack(side="left", padx=(0, 6))
+        tk.Label(head, text=boss["name"] if boss else "?", bg=PANEL, fg=TXT, font=("Segoe UI", 10, "bold")).pack(side="left")
+        drops = self.drops.get(str(bid), [])
+        tk.Label(f, text="Drops (iguais aos do site)" if drops else "Sem drops cadastrados no site", bg=PANEL, fg=MUT,
+                 font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=8)
+        for d in sorted(drops, key=lambda d: -float(d["c"] or 0))[:16]:
+            row = tk.Frame(f, bg=PANEL)
+            row.pack(fill="x", padx=8, pady=1)
+            tk.Label(row, image=item_icon(d["g"], self.px(20)) if d.get("g") else "", width=self.px(20), bg=PANEL).pack(side="left")
+            name = d["n"] if len(d["n"]) <= 30 else d["n"][:29] + "…"
+            tk.Label(row, text=name + (f"  x{d['q']}" if (d.get("q") or 1) > 1 else ""), bg=PANEL, fg=TXT, font=FONT,
+                     anchor="w").pack(side="left", padx=6, fill="x", expand=True)
+            c = float(d["c"] or 0)
+            tk.Label(row, text=pct(c), bg=PANEL, fg=OK if c >= 20 else WARN if c >= 2 else MUT,
+                     font=("Consolas", 9, "bold"), width=8, anchor="e").pack(side="right")
+        if len(drops) > 16:
+            tk.Label(f, text=f"+ {len(drops) - 16} drops menores no site", bg=PANEL, fg=MUT, font=("Segoe UI", 8)).pack(pady=(2, 0))
+        tk.Frame(f, bg=PANEL, height=6).pack()
+
+    RARITY = {"common": MUT, "uncommon": OK, "enchanted": MEU, "rare": "#b58cff", "unique": WARN, "legendary": "#ff9b4d",
+              "premium": WARN, "events": "#ff8a8a"}
+    STATS_EN = {"crit_rate": "Critical chance", "crit_dmg": "Critical damage", "life_steal": "Life steal", "chakra_steal": "Chakra steal"}
+    STATS_PT = {"crit_rate": "Chance de crítico", "crit_dmg": "Dano crítico", "life_steal": "Roubo de vida", "chakra_steal": "Roubo de chakra"}
+
+    def build_item_tip(self, f, it):
+        en = self.cfg["info_lang"] == "en"
+        head = tk.Frame(f, bg=PANEL)
+        head.pack(fill="x", padx=8, pady=(6, 2))
+        if it.get("g"):
+            tk.Label(head, image=item_icon(it["g"], self.px(32)), bg=PANEL).pack(side="left", padx=(0, 8))
+        names = tk.Frame(head, bg=PANEL)
+        names.pack(side="left")
+        tk.Label(names, text=it["en"], bg=PANEL, fg=TXT, font=("Segoe UI", 11, "bold"), anchor="w").pack(fill="x")
+        if it["pt"] and it["pt"] != it["en"]:
+            tk.Label(names, text=it["pt"], bg=PANEL, fg=MUT, font=("Segoe UI", 9), anchor="w").pack(fill="x")
+        meta = "  ·  ".join(x for x in (it["type"], it["weapon"], f"Nv {it['lvl']}" if it["lvl"] and it["lvl"] > 1 else "") if x)
+        line = tk.Frame(f, bg=PANEL)
+        line.pack(fill="x", padx=8)
+        if it["rar"]:
+            tk.Label(line, text=it["rar"], bg=PANEL, fg=self.RARITY.get(it["rar"].lower(), MUT), font=("Segoe UI", 9, "bold")).pack(side="left")
+        if meta:
+            tk.Label(line, text=("  ·  " if it["rar"] else "") + meta, bg=PANEL, fg=MUT, font=("Segoe UI", 9)).pack(side="left")
+        desc = it["den"] if en else (it["dpt"] or it["den"])
+        if desc:
+            tk.Label(f, text=desc, bg=PANEL, fg="#c9cfe0", font=("Segoe UI", 9), wraplength=self.px(360), justify="left",
+                     anchor="w").pack(fill="x", padx=8, pady=(6, 2))
+        stats = []
+        if it["dmg"]:
+            stats.append(("Base damage" if en else "Dano base", f"{it['dmg']:g}"))
+        if it["spd"]:
+            stats.append(("Attack speed" if en else "Vel. de ataque", f"{it['spd']:g}"))
+        stats += [(k, f"+{v}") for k, v in it["bon"]]
+        stats += [((self.STATS_EN if en else self.STATS_PT).get(k, k), f"+{v:g}%") for k, v in it["pct"]]
+        stats += [(("Requires " if en else "Requer ") + k, str(v)) for k, v in it["req"]]
+        if it["sell"]:
+            stats.append(("Sells for" if en else "Venda ao NPC", f"{it['sell']:,} Ryo".replace(",", ".")))
+        if it["price"]:
+            stats.append(("Game price" if en else "Preço no jogo", f"{it['price']:,} Ryo".replace(",", ".")))
+        for k, v in stats:
+            r = tk.Frame(f, bg=PANEL)
+            r.pack(fill="x", padx=8)
+            tk.Label(r, text=k, bg=PANEL, fg=MUT, font=("Segoe UI", 9)).pack(side="left")
+            tk.Label(r, text=v, bg=PANEL, fg=TXT, font=("Segoe UI", 9, "bold")).pack(side="right")
+        drops = it["drops"]
+        tk.Frame(f, bg=BORDER, height=1).pack(fill="x", padx=8, pady=(6, 3))
+        plus = "+" if len(drops) >= 40 else ""
+        if drops:
+            title = f"Dropped by ({len(drops)}{plus})" if en else f"Quem dropa ({len(drops)}{plus})"
+        else:
+            title = "No mob drops this item" if en else "Nenhum mob dropa este item"
+        tk.Label(f, text=title, bg=PANEL, fg=MUT, font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=8)
+        for name, lvl, chance, qty, boss in drops[:12]:
+            r = tk.Frame(f, bg=PANEL)
+            r.pack(fill="x", padx=8, pady=0)
+            tk.Label(r, text=("★ " if boss else "") + name + (f"  x{qty}" if qty and qty > 1 else ""), bg=PANEL, fg=WARN if boss else TXT,
+                     font=FONT, anchor="w").pack(side="left")
+            tk.Label(r, text=f"Nv {lvl}", bg=PANEL, fg=MUT, font=("Segoe UI", 8)).pack(side="left", padx=6)
+            c = float(chance or 0)
+            tk.Label(r, text=pct(c), bg=PANEL, fg=OK if c >= 20 else WARN if c >= 2 else MUT, font=("Consolas", 9, "bold"),
+                     width=8, anchor="e").pack(side="right")
+        if len(drops) > 12:
+            tk.Label(f, text=f"+ {len(drops) - 12} …", bg=PANEL, fg=MUT, font=("Segoe UI", 8)).pack(anchor="w", padx=8)
+        tk.Frame(f, bg=PANEL, height=6).pack()
+
+    # ---------- configurações ----------
+    def apply_settings(self, rebuild=False):
+        c = self.cfg
+        self.root.attributes("-topmost", c["topmost"], "-alpha", c["opacity"] / 100)
+        core.hide_from_capture(core.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id(), bool(c.get("hide_from_capture")))
+        self.sound_btn.config(text="🔔" if c["sound"] else "🔕")
+        if rebuild:
+            self.sc = max(0.5, c["ui_scale"] / 100)
+            self.root.tk.call("tk", "scaling", self.base_scaling * self.sc)
+            self.canvas.config(height=self.px(270), width=self.px(330))
+            self.row_sig = None
+            self.fill_list()
+        self.save_cfg()
+
+    def open_settings(self):
+        if self.settings is not None and self.settings.winfo_exists():
+            self.settings.lift()
+            return
+        c = self.cfg
+        w = self.settings = tk.Toplevel(self.root)
+        w.title("Boss Timer · Configurações")
+        w.configure(bg=PANEL)
+        w.attributes("-topmost", True)
+        w.resizable(False, False)
+        w.geometry(f"+{self.root.winfo_x() + 40}+{self.root.winfo_y() + 40}")
+        pad = {"padx": 12, "pady": 3}
+
+        def section(text):
+            tk.Label(w, text=text, bg=PANEL, fg=ACC, font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=12, pady=(10, 2))
+
+        def slider(label, key, lo, hi, step, rebuild=False):
+            row = tk.Frame(w, bg=PANEL)
+            row.pack(fill="x", **pad)
+            tk.Label(row, text=label, bg=PANEL, fg=TXT, font=FONT, width=24, anchor="w").pack(side="left")
+            val = tk.Label(row, text=f"{c[key]}%", bg=PANEL, fg=MUT, font=FONT, width=5)
+            sc = tk.Scale(row, from_=lo, to=hi, resolution=step, orient="horizontal", showvalue=False, length=170, bg=PANEL, fg=TXT,
+                          troughcolor="#2a2540", highlightthickness=0, bd=0, activebackground=ACC)
+            sc.set(c[key])
+            sc.pack(side="left")
+            val.pack(side="left", padx=6)
+
+            def changed(v):
+                c[key] = int(float(v))
+                val.config(text=f"{c[key]}%")
+                if not rebuild:     # o tamanho só é aplicado ao soltar (reconstruir a janela a cada pixel pesa)
+                    self.apply_settings()
+            sc.config(command=changed)
+            if rebuild:
+                sc.bind("<ButtonRelease-1>", lambda e: self.apply_settings(rebuild=True))
+
+        def check(label, key):
+            var = tk.BooleanVar(value=bool(c[key]))
+
+            def changed():
+                c[key] = var.get()
+                self.apply_settings()
+            tk.Checkbutton(w, text=label, variable=var, command=changed, bg=PANEL, fg=TXT, selectcolor=BTN, activebackground=PANEL,
+                           activeforeground=TXT, font=FONT, anchor="w").pack(fill="x", **pad)
+
+        def choice(label, key, options):
+            row = tk.Frame(w, bg=PANEL)
+            row.pack(fill="x", **pad)
+            tk.Label(row, text=label, bg=PANEL, fg=TXT, font=FONT, width=46, anchor="w").pack(side="left")
+            names = {v: n for n, v in options}
+            var = tk.StringVar(value=names.get(c[key], options[0][0]))
+            m = tk.OptionMenu(row, var, *[n for n, _ in options])
+            m.config(bg=BTN, fg=TXT, activebackground=BTN_HOT, activeforeground=TXT, relief="flat", highlightthickness=1,
+                     highlightbackground=BORDER, font=FONT, width=12)
+            m["menu"].config(bg=BTN, fg=TXT, font=FONT)
+            m.pack(side="right")
+
+            def changed(*_):
+                c[key] = dict(options)[var.get()]
+                self.apply_settings()
+            var.trace_add("write", changed)
+
+        def spin(label, get, setter, lo, hi):
+            row = tk.Frame(w, bg=PANEL)
+            row.pack(fill="x", **pad)
+            tk.Label(row, text=label, bg=PANEL, fg=TXT, font=FONT, width=46, anchor="w").pack(side="left")
+            var = tk.StringVar(value=str(get()))
+            tk.Spinbox(row, from_=lo, to=hi, textvariable=var, width=5, bg="#161830", fg=TXT, buttonbackground=BTN,
+                       relief="flat", insertbackground=TXT, font=FONT).pack(side="right")
+            var.trace_add("write", lambda *_: setter(var.get()))
+
+        section("Aparência")
+        slider("Tamanho do programa", "ui_scale", 60, 160, 5, rebuild=True)
+        slider("Transparência", "opacity", 35, 100, 5)
+        check("Janela sempre por cima do jogo", "topmost")
+        check("Mostrar a vida do boss selecionado", "show_live")
+        check("Esconder o programa de prints e gravações", "hide_from_capture")
+        section("Teclas (segure sobre o alvo)")
+        keys = [("Shift", "shift"), ("Ctrl", "ctrl"), ("Alt", "alt"), ("Desligado", "off")]
+        choice("Ver drops de um boss do programa", "drops_key", keys)
+        choice("Ver info de um item do jogo (mouse sobre o item)", "item_key", keys)
+        choice("Idioma da descrição do item", "info_lang", [("Português", "pt"), ("English", "en")])
+        section("Timer e avisos")
+        check("Som quando o boss nasce", "sound")
+
+        def set_near(v):
+            if v.isdigit():
+                c["near_seconds"] = max(5, min(900, int(v)))
+                self.save_cfg()
+        spin("Avisar “quase” (âmbar) faltando (segundos)", lambda: c["near_seconds"], set_near, 5, 900)
+        tk.Label(w, text="Começar o timer quando a barra do boss chegar a (%), conforme a vida dele:", bg=PANEL, fg=MUT,
+                 font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=12, pady=(6, 0))
+        for idx, (hp, _) in enumerate(c["trigger_points"]):
+            def getter(i=idx):
+                return round(c["trigger_points"][i][1] * 100)
+
+            def setter(v, i=idx):
+                if v.isdigit() and 1 <= int(v) <= 100:
+                    c["trigger_points"][i][1] = int(v) / 100
+                    self.save_cfg()
+            spin(f"Boss com até {hp:,} de vida".replace(",", "."), getter, setter, 1, 100)
+        row = tk.Frame(w, bg=PANEL)
+        row.pack(fill="x", padx=12, pady=(10, 10))
+        self.btn(row, "Testar som", lambda: threading.Thread(target=self.beep, daemon=True).start()).pack(side="left", padx=2)
+        self.btn(row, "Abrir pasta dos dados", lambda: __import__("os").startfile(str(core.USER))).pack(side="left", padx=2)
+        self.btn(row, "Restaurar padrões", self.reset_settings, fg=WARN).pack(side="left", padx=2)
+        self.btn(row, "Fechar", w.destroy, bold=True).pack(side="right", padx=2)
+
+    def reset_settings(self):
+        keep = {"room", "client_id", "pos", "window_title", "map_roi", "boss_roi", "bar_full_frac"}
+        for k, v in app.DEFAULTS.items():
+            if k not in keep:
+                self.cfg[k] = json.loads(json.dumps(v))
+        self.apply_settings(rebuild=True)
+        if self.settings is not None:
+            self.settings.destroy()
+            self.settings = None
+        self.say("Configurações restauradas para o padrão.")
 
     # ---------- laço ----------
     def tick(self):
@@ -548,7 +790,11 @@ class Overlay:
         else:
             self.empty.config(text="Nenhum chefe na lista. Selecione um chefe no jogo ou use “+ Chefe”. Shift sobre um chefe mostra os drops.")
             self.empty.pack(fill="x", pady=2)
-        pn = self.scanner.panel
+        if self.cfg["room"] and not self.code():
+            self.cfg["room"] = ""
+            self.save_cfg()
+            self.say("O grupo expirou (os grupos duram 24 horas). Crie um novo e mande o código de novo.", 8000)
+        pn = self.scanner.panel if self.cfg["show_live"] else None
         if pn:
             b = self.scanner._boss(pn["name"], pn["map"]) if pn["name"] else None
             gat = self.scanner.trigger_ratio(b.get("hp", 0)) if b else None

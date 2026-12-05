@@ -33,6 +33,17 @@ def find_window(title="Nin Online"):
     return found[0] if found else None
 
 
+def client_rect(hwnd):
+    """(x0, y0, x1, y1) da área cliente da janela, em coordenadas da tela; None se não dá para ver."""
+    if not hwnd or user32.IsIconic(hwnd):
+        return None
+    rc = wintypes.RECT()
+    user32.GetClientRect(hwnd, ctypes.byref(rc))
+    pt = wintypes.POINT(0, 0)
+    user32.ClientToScreen(hwnd, ctypes.byref(pt))
+    return (pt.x, pt.y, pt.x + rc.right, pt.y + rc.bottom) if rc.right >= 100 and rc.bottom >= 100 else None
+
+
 def grab_client(hwnd):
     """Área cliente da janela (o que o jogador vê). None se minimizada."""
     if not hwnd or user32.IsIconic(hwnd):
@@ -46,10 +57,10 @@ def grab_client(hwnd):
     return ImageGrab.grab(bbox=(pt.x, pt.y, pt.x + rc.right, pt.y + rc.bottom), all_screens=True).convert("RGB")
 
 
-def hide_from_capture(tk_hwnd):
+def hide_from_capture(tk_hwnd, on=True):
     """O overlay não aparece nas capturas (WDA_EXCLUDEFROMCAPTURE), senão ele leria o próprio texto."""
     try:
-        user32.SetWindowDisplayAffinity(tk_hwnd, 0x11)
+        user32.SetWindowDisplayAffinity(tk_hwnd, 0x11 if on else 0)
     except Exception:
         pass
 

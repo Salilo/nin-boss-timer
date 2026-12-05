@@ -23,10 +23,13 @@ O Windows ou o antivírus pode avisar sobre um programa novo, porque o executáv
 - Cada boss da lista tem **▶ / II** (iniciar, pausar) e **✕** (tirar). Boss avistado fica na lista até morrer, você iniciar à mão ou tirar.
 - **+ Chefe** abre a lista com o rosto de cada boss para adicionar à mão.
 - **Segure Shift** com o mouse sobre um boss (na lista de timers ou em + Chefe) para ver todos os drops dele com a % de chance, iguais aos do site.
+- **Segure Shift sobre um item do jogo** (o tooltip do item aberto na tela): o programa lê o nome por OCR, acha o item no site (nome em inglês ou português) e mostra descrição, atributos, preço e todos os mobs que dropam, com a %.
+- **⚙ Configurações:** tamanho do programa, transparência, sempre por cima, tecla dos drops/itens (Shift, Ctrl, Alt ou desligado), idioma da descrição, som, aviso de "quase" e os pontos do gatilho do timer.
 
 ## Grupo privado (sem conta)
 
-- **Criar grupo** gera um código aleatório de 12 caracteres. Quem tem o código (ou o link) vê e edita a lista; ninguém mais.
+- **Criar grupo** gera um código aleatório (12 caracteres + hora de criação). Quem tem o código (ou o link) vê e edita a lista; ninguém mais.
+- **O grupo expira 24 horas depois de criado:** o programa e o site param de enviar/receber e o grupo some da lista. A hora vai dentro do código, então não há servidor guardando nada.
 - **Copiar código** / **Copiar link** para mandar aos amigos. No site: <https://nin-trade.pages.dev/#/boss-party>
 - Quem não tem o programa pode abrir o link no navegador: a página mostra os timers e **apita quando o boss nasce** (deixe a aba aberta).
 - Não publique o código em lugar aberto. Quem tiver o código pode alterar a lista.
@@ -41,7 +44,8 @@ Arquivo `config.json` em `%APPDATA%\NinBossTimer` (versão `.exe`) ou na pasta d
 | `trigger_points` | `[vida máxima do boss, % da barra em que o timer começa]`, com interpolação entre os pontos |
 | `map_roi`, `boss_roi` | onde ficam o nome do mapa e o painel do boss (frações da janela) |
 | `bar_full_frac` | largura da barra cheia / largura da janela |
-| `opacity`, `sound` | transparência e som |
+| `opacity`, `sound`, `ui_scale`, `topmost` | transparência, som, tamanho e sempre por cima (também no ⚙) |
+| `drops_key`, `item_key` | tecla dos drops do boss e da info do item: `shift`, `ctrl`, `alt` ou `off` |
 | `hide_from_capture` | esconde a janelinha de prints |
 
 `bosstimer.log` (mesma pasta) registra o que o programa viu: mapa, painel que apareceu/sumiu, gatilho e morte. Ajuda a diagnosticar problemas.

@@ -33,6 +33,13 @@ DEFAULTS = {
     "scan_interval": 1.0,
     "map_interval": 3.0,
     "sound": True,
+    "ui_scale": 100,                  # tamanho da janelinha (%)
+    "topmost": True,                  # sempre por cima do jogo
+    "show_live": True,                # mostra a vida do boss selecionado
+    "drops_key": "shift",             # tecla que mostra os drops do boss sob o mouse: shift, ctrl, alt ou off
+    "item_key": "shift",              # tecla que mostra a info do item do jogo sob o mouse
+    "info_lang": "pt",                # idioma da descrição do item: pt ou en
+    "near_seconds": 60,               # faltando menos que isto o timer fica âmbar
     "opacity": 88,                    # transparência da janelinha (35 a 100)
     "pos": "+40+200",
     "hide_from_capture": False,       # True = a janelinha não aparece em prints/capturas (nem na leitura do overlay)

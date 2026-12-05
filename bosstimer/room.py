@@ -12,6 +12,40 @@ WS = f"wss://{REF}.supabase.co/realtime/v1/websocket"
 KEY = "sb_publishable_41ZOPXye35mNRibpIhQT8Q_vshg_OLB"
 
 
+TTL = 24 * 3600          # grupo vale 24 h a partir da criação (a hora vai dentro do código)
+LEGACY_EXPIRES = 1796569200   # códigos antigos de 12 caracteres (sem hora): valem até 2026-12-06 15:00 UTC
+_B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def new_code():
+    """12 caracteres aleatórios + hora de criação em segundos (base 36). Igual ao site."""
+    import secrets
+    n, t = int(time.time()), ""
+    while n:
+        n, r = divmod(n, 36)
+        t = _B36[r] + t
+    return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12)) + t.rjust(6, "0")
+
+
+def expires_at(code):
+    if len(code) == 18:
+        try:
+            return int(code[12:], 36) + TTL
+        except ValueError:
+            pass
+    return LEGACY_EXPIRES
+
+
+def active(code):
+    """O código se o grupo ainda vale; senão vazio (o programa para de enviar e receber)."""
+    return code if code and expires_at(code) > time.time() else ""
+
+
+def left_text(sec):
+    m = max(0, int(sec // 60))
+    return f"{m // 60} h {m % 60:02d} min" if m >= 60 else f"{m} min"
+
+
 def parse_room(text):
     """Aceita o link do grupo ou só o código."""
     text = (text or "").strip()
