@@ -33,6 +33,8 @@ DEFAULTS = {
     "scan_interval": 1.0,
     "map_interval": 3.0,
     "sound": True,
+    "toggle_key": "insert",           # mostra/esconde a janelinha (insert, home, end, pause, f8..f12 ou off)
+    "start_hidden": False,            # abre já escondido na bandeja do relógio
     "ui_scale": 100,                  # tamanho da janelinha (%)
     "topmost": True,                  # sempre por cima do jogo
     "show_live": True,                # mostra a vida do boss selecionado

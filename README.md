@@ -24,6 +24,8 @@ O Windows ou o antivírus pode avisar sobre um programa novo, porque o executáv
 - **+ Chefe** abre a lista com o rosto de cada boss para adicionar à mão.
 - **Segure Shift** com o mouse sobre um boss (na lista de timers ou em + Chefe) para ver todos os drops dele com a % de chance, iguais aos do site.
 - **Segure Shift sobre um item do jogo** (o tooltip do item aberto na tela): o programa lê o nome por OCR, acha o item no site (nome em inglês ou português) e mostra descrição, atributos, preço e todos os mobs que dropam, com a foto de cada mob e a %.
+- **Bandeja do relógio:** o programa fica com um ícone ao lado do relógio do Windows. Clique no ícone para mostrar/esconder; botão direito: Configurações e **Sair do programa**. O **✕** da janelinha só esconde na bandeja (o programa e os timers continuam rodando).
+- **Insert** mostra/esconde a janelinha (a tecla é configurável no ⚙; também dá para abrir já escondido).
 - **⚙ Configurações:** tamanho do programa, transparência, sempre por cima, tecla dos drops/itens (Shift, Ctrl, Alt ou desligado), idioma da descrição, som, aviso de "quase" e os pontos do gatilho do timer.
 
 ## Grupo privado (sem conta)

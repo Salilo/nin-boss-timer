@@ -2,5 +2,6 @@ pillow
 numpy
 winsdk
 websocket-client
+pystray
 # opcional (detecção do cadáver por imagem, desligada por padrão):
 # opencv-python-headless

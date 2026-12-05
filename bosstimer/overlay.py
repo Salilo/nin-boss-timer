@@ -2,6 +2,7 @@
 verde = nasceu, âmbar = quase, barra de progresso em cada timer. O fundo da janela é transparente e deixa o clique
 passar para o jogo; só os painéis e botões pegam o mouse."""
 import json
+import queue
 import threading
 import time
 import tkinter as tk
@@ -135,8 +136,17 @@ class Overlay:
         self.recv.start()
         self.watch.start()
         self.scanner.start()
+        self.hidden = False
+        self.cmds = queue.Queue()
+        self.toggle_was_down = False
+        self.tray = None
+        self.start_tray()
         self.tick()
         self.poll_keys()
+        if cfg.get("start_hidden"):
+            self.root.after(300, self.hide_to_tray)
+        else:
+            self.root.after(800, lambda: self.say("O programa fica na bandeja do relógio. " + self.toggle_hint(), 6000))
 
     def px(self, n):
         return max(8, round(n * self.sc))
@@ -173,7 +183,7 @@ class Overlay:
         self.sound_btn = self.btn(top, "🔔", self.toggle_sound)
         self.sound_btn.pack(side="left", padx=2)
         self.btn(top, "◐", lambda: self.toggle("opac")).pack(side="left", padx=2)
-        self.btn(top, "✕", self.root.destroy, fg="#ff9b9b").pack(side="left", padx=(2, 4))
+        self.btn(top, "✕", self.hide_to_tray, fg="#ff9b9b").pack(side="left", padx=(2, 4))
         self.sound_btn.config(text="🔔" if self.cfg["sound"] else "🔕")
 
     def build_opacity(self):
@@ -510,8 +520,89 @@ class Overlay:
             w = w.master
         return None, over
 
-    def poll_keys(self):
+    TOGGLE_KEYS = {"insert": 0x2D, "home": 0x24, "end": 0x23, "pause": 0x13, "f8": 0x77, "f9": 0x78, "f10": 0x79, "f11": 0x7A, "f12": 0x7B}
+
+    def toggle_hint(self):
+        k = self.cfg.get("toggle_key", "insert")
+        return f"{k.capitalize() if k != 'off' else 'Nenhuma tecla'} mostra/esconde a janelinha." if k != "off" else "Use o ícone da bandeja para mostrar/esconder."
+
+    # ---------- bandeja do relógio ----------
+    def start_tray(self):
+        """Ícone ao lado do relógio: clique abre/esconde; botão direito tem Mostrar/esconder, Configurações e Sair."""
         try:
+            import pystray
+            from PIL import Image, ImageDraw
+            img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            d.rounded_rectangle((2, 2, 62, 62), 14, fill=(10, 13, 22, 255), outline=(143, 123, 255, 255), width=3)
+            d.ellipse((14, 18, 50, 50), fill=(95, 211, 154, 255))
+            d.polygon([(32, 8), (42, 22), (22, 22)], fill=(95, 211, 154, 255))
+            d.rectangle((30, 44, 34, 58), fill=(10, 13, 22, 255))
+            menu = pystray.Menu(
+                pystray.MenuItem("Mostrar / esconder", lambda: self.cmds.put("toggle"), default=True),
+                pystray.MenuItem("Configurações", lambda: self.cmds.put("settings")),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("Sair do programa", lambda: self.cmds.put("quit")))
+            self.tray = pystray.Icon("NinBossTimer", img, "Nin Boss Timer", menu)
+            self.tray.run_detached()
+        except Exception:
+            self.tray = None   # sem bandeja o programa continua funcionando (Insert e o ✕ ainda escondem/mostram)
+
+    def hide_to_tray(self):
+        self.hide_tip()
+        if self.settings is not None and self.settings.winfo_exists():
+            self.settings.destroy()
+        self.root.withdraw()
+        self.hidden = True
+        self.update_masks()
+
+    def show_window(self):
+        self.root.deiconify()
+        self.root.attributes("-topmost", self.cfg["topmost"])
+        self.hidden = False
+        self.update_masks()
+
+    def toggle_window(self):
+        (self.show_window if self.hidden else self.hide_to_tray)()
+
+    def quit_app(self):
+        self.closing = True
+        if self.tray is not None:
+            try:
+                self.tray.stop()
+            except Exception:
+                pass
+        self.root.destroy()
+
+    def handle_cmds(self):
+        while True:
+            try:
+                cmd = self.cmds.get_nowait()
+            except queue.Empty:
+                return
+            if cmd == "toggle":
+                self.toggle_window()
+            elif cmd == "settings":
+                if self.hidden:
+                    self.show_window()
+                self.open_settings()
+            elif cmd == "quit":
+                self.quit_app()
+                return
+
+    def poll_keys(self):
+        if getattr(self, "closing", False):
+            return
+        try:
+            self.handle_cmds()
+            vk = self.TOGGLE_KEYS.get(self.cfg.get("toggle_key", "insert"))
+            down = bool(vk and core.user32.GetAsyncKeyState(vk) & 0x8000)
+            if down and not self.toggle_was_down:
+                self.toggle_window()
+            self.toggle_was_down = down
+            if self.hidden:
+                self.root.after(80, self.poll_keys)
+                return
             x, y = self.root.winfo_pointerxy()
             bid, over = self.boss_under(x, y)
             if bid and self.key_down(self.cfg["drops_key"]):
@@ -768,6 +859,10 @@ class Overlay:
         choice("Ver drops de um boss do programa", "drops_key", keys)
         choice("Ver info de um item do jogo (mouse sobre o item)", "item_key", keys)
         choice("Idioma da descrição do item", "info_lang", [("Português", "pt"), ("English", "en")])
+        choice("Mostrar/esconder a janelinha", "toggle_key", [("Insert", "insert"), ("Home", "home"), ("End", "end"), ("Pause", "pause"),
+                                                              ("F8", "f8"), ("F9", "f9"), ("F10", "f10"), ("F11", "f11"), ("F12", "f12"),
+                                                              ("Só pela bandeja", "off")])
+        check("Abrir já escondido na bandeja do relógio", "start_hidden")
         section("Timer e avisos")
         check("Som quando o boss nasce", "sound")
 
@@ -793,6 +888,7 @@ class Overlay:
         self.btn(row, "Abrir pasta dos dados", lambda: __import__("os").startfile(str(core.USER))).pack(side="left", padx=2)
         self.btn(row, "Restaurar padrões", self.reset_settings, fg=WARN).pack(side="left", padx=2)
         self.btn(row, "Fechar", w.destroy, bold=True).pack(side="right", padx=2)
+        self.btn(row, "Sair do programa", self.quit_app, fg="#ff9b9b").pack(side="right", padx=2)
 
     def reset_settings(self):
         keep = {"room", "client_id", "pos", "window_title", "map_roi", "boss_roi", "bar_full_frac"}
