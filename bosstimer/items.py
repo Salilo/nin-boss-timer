@@ -84,7 +84,7 @@ class ItemWatcher(threading.Thread):
                     self.result = None
                     continue
                 box = (max(x0, cx - 60), max(y0, cy - 80), min(x1, cx + 560), min(y1, cy + 460))
-                img = ImageGrab.grab(bbox=box, all_screens=True).convert("RGB")
+                img = core.apply_masks(ImageGrab.grab(bbox=box, all_screens=True).convert("RGB"), (box[0], box[1]))
                 item = self.index.find(core.ocr_lines(img, 2))
                 self.result = (item, req, time.time()) if item else None
                 self.status = "item lido" if item else "sem item"

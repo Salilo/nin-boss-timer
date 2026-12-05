@@ -33,6 +33,20 @@ def find_window(title="Nin Online"):
     return found[0] if found else None
 
 
+MASKS = []   # retângulos (x0, y0, x1, y1) da tela com janelas do próprio programa: ficam pretos ao ler a imagem do jogo
+
+
+def apply_masks(img, origin):
+    """Pinta de preto, em img (cujo canto superior esquerdo está em `origin` na tela), as janelas do próprio programa.
+    Assim o overlay aparece em prints normalmente, mas o OCR nunca lê o texto dele."""
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(img)
+    ox, oy = origin
+    for x0, y0, x1, y1 in list(MASKS):
+        d.rectangle((x0 - ox, y0 - oy, x1 - ox, y1 - oy), fill=(0, 0, 0))
+    return img
+
+
 def client_rect(hwnd):
     """(x0, y0, x1, y1) da área cliente da janela, em coordenadas da tela; None se não dá para ver."""
     if not hwnd or user32.IsIconic(hwnd):
@@ -54,7 +68,8 @@ def grab_client(hwnd):
     user32.ClientToScreen(hwnd, ctypes.byref(pt))
     if rc.right < 100 or rc.bottom < 100:
         return None
-    return ImageGrab.grab(bbox=(pt.x, pt.y, pt.x + rc.right, pt.y + rc.bottom), all_screens=True).convert("RGB")
+    img = ImageGrab.grab(bbox=(pt.x, pt.y, pt.x + rc.right, pt.y + rc.bottom), all_screens=True).convert("RGB")
+    return apply_masks(img, (pt.x, pt.y))
 
 
 def hide_from_capture(tk_hwnd, on=True):

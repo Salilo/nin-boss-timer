@@ -50,6 +50,20 @@ def item_icon(game_id, size=20):
     return _ICONS[key]
 
 
+def mob_icon(npc_id, size=24):
+    from PIL import Image, ImageTk
+    key = ("mob", npc_id, size)
+    if key not in _ICONS:
+        try:
+            im = Image.open(core.ROOT / "data" / "mob_icons" / f"{npc_id}.png").convert("RGBA")
+            if size != im.width:
+                im = im.resize((size, size), Image.LANCZOS)
+        except Exception:
+            im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        _ICONS[key] = ImageTk.PhotoImage(im)
+    return _ICONS[key]
+
+
 def pct(v):
     """Mesma formatação do site (vírgula, menos casas quanto maior a chance)."""
     n = float(v or 0)
@@ -521,6 +535,18 @@ class Overlay:
         if self.tip is not None:
             self.tip.destroy()
             self.tip, self.tip_boss = None, None
+            self.update_masks()
+
+    def update_masks(self):
+        """Janelas do programa (barra, tooltip, configurações): o OCR as vê pretas, então nunca lê o próprio texto."""
+        rects = []
+        for w in (self.root, self.tip, self.settings):
+            try:
+                if w is not None and w.winfo_exists():
+                    rects.append((w.winfo_rootx() - 2, w.winfo_rooty() - 2, w.winfo_rootx() + w.winfo_width() + 2, w.winfo_rooty() + w.winfo_height() + 2))
+            except tk.TclError:
+                pass
+        core.MASKS[:] = rects
 
     def tip_window(self):
         t = tk.Toplevel(self.root)
@@ -529,7 +555,8 @@ class Overlay:
         f = tk.Frame(t, bg=PANEL, highlightthickness=1, highlightbackground=ACC)
         f.pack()
         t.update_idletasks()
-        core.hide_from_capture(core.user32.GetParent(t.winfo_id()) or t.winfo_id())   # o OCR do tooltip do jogo não lê este
+        if self.cfg.get("hide_from_capture"):
+            core.hide_from_capture(core.user32.GetParent(t.winfo_id()) or t.winfo_id())
         return t, f
 
     def place_tip(self, t, x, y, prefer_left=False):
@@ -542,6 +569,7 @@ class Overlay:
             px = x + 20 if x + 20 + w < sw else x - w - 20
         py = y + 20 if y + 20 + h < sh else max(0, sh - h - 10)
         t.geometry(f"+{max(0, px)}+{py}")
+        self.update_masks()
 
     def show_tip(self, key, x, y, item=None):
         if self.tip is None or self.tip_boss != key:
@@ -629,11 +657,12 @@ class Overlay:
         else:
             title = "No mob drops this item" if en else "Nenhum mob dropa este item"
         tk.Label(f, text=title, bg=PANEL, fg=MUT, font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=8)
-        for name, lvl, chance, qty, boss in drops[:12]:
+        for name, lvl, chance, qty, boss, npc in drops[:12]:
             r = tk.Frame(f, bg=PANEL)
-            r.pack(fill="x", padx=8, pady=0)
+            r.pack(fill="x", padx=8, pady=1)
+            tk.Label(r, image=mob_icon(npc, self.px(26)) if npc else "", width=self.px(26), bg=PANEL).pack(side="left")
             tk.Label(r, text=("★ " if boss else "") + name + (f"  x{qty}" if qty and qty > 1 else ""), bg=PANEL, fg=WARN if boss else TXT,
-                     font=FONT, anchor="w").pack(side="left")
+                     font=FONT, anchor="w").pack(side="left", padx=(6, 0))
             tk.Label(r, text=f"Nv {lvl}", bg=PANEL, fg=MUT, font=("Segoe UI", 8)).pack(side="left", padx=6)
             c = float(chance or 0)
             tk.Label(r, text=pct(c), bg=PANEL, fg=OK if c >= 20 else WARN if c >= 2 else MUT, font=("Consolas", 9, "bold"),
@@ -667,6 +696,7 @@ class Overlay:
         w.attributes("-topmost", True)
         w.resizable(False, False)
         w.geometry(f"+{self.root.winfo_x() + 40}+{self.root.winfo_y() + 40}")
+        w.bind("<Destroy>", lambda e: self.root.after(50, self.update_masks))
         pad = {"padx": 12, "pady": 3}
 
         def section(text):
@@ -778,6 +808,7 @@ class Overlay:
     # ---------- laço ----------
     def tick(self):
         now = time.time()
+        self.update_masks()
         self.clock.config(text=time.strftime("%H:%M"))
         snap = self.timers.snapshot()
         sig = [(t["key"], t["state"], t["respawn_at"] > now, t.get("src")) for t in snap]

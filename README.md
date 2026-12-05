@@ -23,7 +23,7 @@ O Windows ou o antivírus pode avisar sobre um programa novo, porque o executáv
 - Cada boss da lista tem **▶ / II** (iniciar, pausar) e **✕** (tirar). Boss avistado fica na lista até morrer, você iniciar à mão ou tirar.
 - **+ Chefe** abre a lista com o rosto de cada boss para adicionar à mão.
 - **Segure Shift** com o mouse sobre um boss (na lista de timers ou em + Chefe) para ver todos os drops dele com a % de chance, iguais aos do site.
-- **Segure Shift sobre um item do jogo** (o tooltip do item aberto na tela): o programa lê o nome por OCR, acha o item no site (nome em inglês ou português) e mostra descrição, atributos, preço e todos os mobs que dropam, com a %.
+- **Segure Shift sobre um item do jogo** (o tooltip do item aberto na tela): o programa lê o nome por OCR, acha o item no site (nome em inglês ou português) e mostra descrição, atributos, preço e todos os mobs que dropam, com a foto de cada mob e a %.
 - **⚙ Configurações:** tamanho do programa, transparência, sempre por cima, tecla dos drops/itens (Shift, Ctrl, Alt ou desligado), idioma da descrição, som, aviso de "quase" e os pontos do gatilho do timer.
 
 ## Grupo privado (sem conta)
@@ -46,7 +46,7 @@ Arquivo `config.json` em `%APPDATA%\NinBossTimer` (versão `.exe`) ou na pasta d
 | `bar_full_frac` | largura da barra cheia / largura da janela |
 | `opacity`, `sound`, `ui_scale`, `topmost` | transparência, som, tamanho e sempre por cima (também no ⚙) |
 | `drops_key`, `item_key` | tecla dos drops do boss e da info do item: `shift`, `ctrl`, `alt` ou `off` |
-| `hide_from_capture` | esconde a janelinha de prints |
+| `hide_from_capture` | esconde a janelinha de prints (por padrão ela aparece nos prints; o programa apaga a própria janela da imagem que ele lê, então o OCR nunca lê o texto dele) |
 
 `bosstimer.log` (mesma pasta) registra o que o programa viu: mapa, painel que apareceu/sumiu, gatilho e morte. Ajuda a diagnosticar problemas.
 
