@@ -6,10 +6,10 @@ Overlay de respawn de bosses para o **Nin Online**. Ele fica por cima do jogo, a
 
 ## Baixar
 
-**[Baixar a última versão (BossTimer-win64.zip)](https://github.com/Salilo/nin-boss-timer/releases/latest)**
+**[Baixar a última versão (BossTimer.exe)](https://github.com/Salilo/nin-boss-timer/releases/latest/download/BossTimer.exe)** · [todas as versões](https://github.com/Salilo/nin-boss-timer/releases)
 
-1. Extraia o `.zip` inteiro numa pasta.
-2. Abra o `BossTimer.exe` com o jogo aberto e visível (janela ou tela cheia sem borda).
+1. É um arquivo só: salve o `BossTimer.exe` onde quiser (não precisa instalar nem extrair).
+2. Abra o `BossTimer.exe` com o jogo aberto e visível (janela ou tela cheia sem borda). A primeira abertura demora alguns segundos (ele se descompacta sozinho).
 3. Windows 10/11 64 bits. Não precisa instalar Python.
 
 O Windows ou o antivírus pode avisar sobre um programa novo, porque o executável não é assinado. O código-fonte está aqui para conferência.
@@ -69,7 +69,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m bosstimer.app
 ```
 
-Gerar o executável: `build_exe.bat` (precisa do PyInstaller: `pip install pyinstaller`).
+Gerar o executável: `build_onefile.bat` (um `.exe` só, em `dist\BossTimer.exe`) ou `build_exe.bat` (pasta) — precisa do PyInstaller: `pip install pyinstaller`.
 
 ## Licença
 
