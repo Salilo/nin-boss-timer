@@ -37,6 +37,27 @@ def icon(boss_id, size=28):
     return _ICONS[key]
 
 
+def item_icon(game_id, size=20):
+    from PIL import Image, ImageTk
+    key = ("item", game_id, size)
+    if key not in _ICONS:
+        try:
+            im = Image.open(core.ROOT / "data" / "item_icons" / f"{game_id}.png").convert("RGBA")
+            if size != im.width:
+                im = im.resize((size, size), Image.LANCZOS)
+        except Exception:
+            im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        _ICONS[key] = ImageTk.PhotoImage(im)
+    return _ICONS[key]
+
+
+def pct(v):
+    """Mesma formatação do site (vírgula, menos casas quanto maior a chance)."""
+    n = float(v or 0)
+    digits = 0 if n >= 10 else 1 if n >= 1 else 2 if n >= 0.1 else 3
+    return f"{n:.{digits}f}".replace(".", ",") + "%"
+
+
 def hhmmss(sec):
     m, s = divmod(int(max(0, sec)), 60)
     h, m = divmod(m, 60)
@@ -52,6 +73,11 @@ class Overlay:
         self.recv = room.Receiver(lambda: room.parse_room(self.cfg["room"]), self.on_remote)
         self.scanner = app.Scanner(cfg, bosses, maps, self.timers, lambda b: self.pub.kick.set())
         self.alerted = set()
+        try:
+            self.drops = json.loads((core.ROOT / "data" / "drops.json").read_text(encoding="utf-8"))
+        except Exception:
+            self.drops = {}
+        self.tip, self.tip_boss = None, None
         self.row_sig, self.rows = None, {}
         self.open_panel = None
 
@@ -90,6 +116,7 @@ class Overlay:
         self.recv.start()
         self.scanner.start()
         self.tick()
+        self.poll_shift()
 
     # ---------- construção ----------
     def panel_frame(self, pack=True):
@@ -330,6 +357,7 @@ class Overlay:
                 continue
             self.list_items.append(b)
             row = tk.Frame(self.inner, bg=PANEL, cursor="hand2")
+            row.boss_id = b["id"]
             row.pack(fill="x")
             img = tk.Label(row, image=icon(b["id"], 32), bg=PANEL)
             img.pack(side="left", padx=(4, 6), pady=1)
@@ -374,6 +402,7 @@ class Overlay:
             k = t["key"]
             mine = t.get("src") == self.cfg["client_id"]
             card = tk.Frame(self.rows_frame, bg=PANEL, highlightthickness=1, highlightbackground=BORDER)
+            card.boss_id = t["boss_id"]
             card.pack(fill="x", pady=2)
             side = tk.Frame(card, bg=MEU if mine else ACC, width=3)
             side.pack(side="left", fill="y")
@@ -435,6 +464,75 @@ class Overlay:
                     w["fill"].place(relwidth=max(0, min(1, 1 - left / tot))); w["fill"].config(bg=WARN if near else base)
                     w["card"].config(highlightbackground="#a8844a" if near else BORDER)
 
+    # ---------- drops (Shift sobre um chefe) ----------
+    def boss_under(self, x, y):
+        try:
+            w = self.root.winfo_containing(x, y)
+        except (KeyError, tk.TclError):
+            return None
+        while w is not None:
+            bid = getattr(w, "boss_id", None)
+            if bid:
+                return bid
+            w = w.master
+        return None
+
+    def poll_shift(self):
+        try:
+            shift = bool(core.user32.GetAsyncKeyState(0x10) & 0x8000)
+            x, y = self.root.winfo_pointerxy()
+            bid = self.boss_under(x, y) if shift else None
+            if bid:
+                self.show_tip(bid, x, y)
+            else:
+                self.hide_tip()
+        except Exception:
+            self.hide_tip()
+        self.root.after(80, self.poll_shift)
+
+    def hide_tip(self):
+        if self.tip is not None:
+            self.tip.destroy()
+            self.tip, self.tip_boss = None, None
+
+    def show_tip(self, bid, x, y):
+        if self.tip is None or self.tip_boss != bid:
+            self.hide_tip()
+            self.tip_boss = bid
+            boss = next((b for b in self.bosses if b["id"] == bid), None)
+            t = self.tip = tk.Toplevel(self.root)
+            t.overrideredirect(True)
+            t.attributes("-topmost", True, "-alpha", 0.97)
+            f = tk.Frame(t, bg=PANEL, highlightthickness=1, highlightbackground=ACC)
+            f.pack()
+            head = tk.Frame(f, bg=PANEL)
+            head.pack(fill="x", padx=8, pady=(6, 2))
+            tk.Label(head, image=icon(bid, 32), bg=PANEL).pack(side="left", padx=(0, 6))
+            tk.Label(head, text=boss["name"] if boss else "?", bg=PANEL, fg=TXT, font=("Segoe UI", 10, "bold")).pack(side="left")
+            drops = self.drops.get(str(bid), [])
+            tk.Label(f, text="Drops (iguais aos do site)" if drops else "Sem drops cadastrados no site", bg=PANEL, fg=MUT,
+                     font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=8)
+            for d in sorted(drops, key=lambda d: -float(d["c"] or 0))[:16]:
+                row = tk.Frame(f, bg=PANEL)
+                row.pack(fill="x", padx=8, pady=1)
+                tk.Label(row, image=item_icon(d["g"]) if d.get("g") else "", width=20, bg=PANEL).pack(side="left")
+                name = d["n"] if len(d["n"]) <= 30 else d["n"][:29] + "…"
+                tk.Label(row, text=name + (f"  x{d['q']}" if (d.get("q") or 1) > 1 else ""), bg=PANEL, fg=TXT, font=FONT,
+                         anchor="w").pack(side="left", padx=6, fill="x", expand=True)
+                c = float(d["c"] or 0)
+                tk.Label(row, text=pct(c), bg=PANEL, fg=OK if c >= 20 else WARN if c >= 2 else MUT,
+                         font=("Consolas", 9, "bold"), width=8, anchor="e").pack(side="right")
+            if len(drops) > 16:
+                tk.Label(f, text=f"+ {len(drops) - 16} drops menores no site", bg=PANEL, fg=MUT, font=("Segoe UI", 8)).pack(pady=(2, 0))
+            tk.Frame(f, bg=PANEL, height=6).pack()
+        t = self.tip
+        t.update_idletasks()
+        w, h = t.winfo_reqwidth(), t.winfo_reqheight()
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        px = x + 20 if x + 20 + w < sw else x - w - 20
+        py = y + 20 if y + 20 + h < sh else max(0, sh - h - 10)
+        t.geometry(f"+{max(0, px)}+{py}")
+
     # ---------- laço ----------
     def tick(self):
         now = time.time()
@@ -448,7 +546,7 @@ class Overlay:
         if snap:
             self.empty.pack_forget()
         else:
-            self.empty.config(text="Nenhum chefe na lista. Selecione um chefe no jogo ou use “+ Chefe”.")
+            self.empty.config(text="Nenhum chefe na lista. Selecione um chefe no jogo ou use “+ Chefe”. Shift sobre um chefe mostra os drops.")
             self.empty.pack(fill="x", pady=2)
         pn = self.scanner.panel
         if pn:

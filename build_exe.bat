@@ -2,7 +2,7 @@
 rem Gera dist\BossTimer\BossTimer.exe (PyInstaller, sem OpenCV: a detecção por sprite é opcional e fica fora do executável)
 cd /d "%~dp0"
 .venv\Scripts\python -m PyInstaller --noconfirm --clean --onedir --noconsole --name BossTimer ^
-  --add-data "data\bosses.json;data" --add-data "data\maps.json;data" --add-data "data\icons;data\icons" ^
+  --add-data "data\bosses.json;data" --add-data "data\maps.json;data" --add-data "data\icons;data\icons" --add-data "data\drops.json;data" --add-data "data\item_icons;data\item_icons" ^
   --hidden-import winsdk.windows.media.ocr --hidden-import winsdk.windows.globalization ^
   --hidden-import winsdk.windows.graphics.imaging --hidden-import winsdk.windows.storage.streams ^
   --exclude-module cv2 --exclude-module matplotlib --exclude-module scipy --exclude-module pandas ^

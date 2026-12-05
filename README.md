@@ -22,6 +22,7 @@ O Windows ou o antivírus pode avisar sobre um programa novo, porque o executáv
 - **Timer:** começa quando a barra chega ao ponto definido para a vida do boss (boss fraco: no primeiro dano; forte: mais perto da morte). O respawn vem dos dados do cliente do jogo.
 - Cada boss da lista tem **▶ / II** (iniciar, pausar) e **✕** (tirar). Boss avistado fica na lista até morrer, você iniciar à mão ou tirar.
 - **+ Chefe** abre a lista com o rosto de cada boss para adicionar à mão.
+- **Segure Shift** com o mouse sobre um boss (na lista de timers ou em + Chefe) para ver todos os drops dele com a % de chance, iguais aos do site.
 
 ## Grupo privado (sem conta)
 
@@ -52,7 +53,7 @@ Se o jogo estiver com outra interface/escala e o programa não ler o mapa ou o b
 - Só avista o boss que está **selecionado** (painel de vida na tela). Fora disso, use **+ Chefe**.
 - Se você perder o alvo antes de a barra chegar ao ponto do gatilho, o timer não começa sozinho: use **▶**.
 - O timer começa um pouco **antes** da morte real (no ponto do gatilho).
-- A lista de bosses vem do cliente do jogo numa data fixa (`data/bosses.json`); bosses novos podem faltar.
+- A lista de bosses vem do cliente do jogo e os drops vêm do site, ambos numa data fixa (`data/bosses.json`, `data/drops.json`); bosses e drops novos podem faltar até sair uma versão nova.
 
 ## Rodar pelo código
 
