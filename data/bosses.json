@@ -1,0 +1,1330 @@
+[
+ {
+  "id": 12,
+  "name": "Kumorui",
+  "level": 30,
+  "respawn_s": 6000,
+  "sprite": 6,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   128,
+   128
+  ],
+  "hp": 5000
+ },
+ {
+  "id": 24,
+  "name": "Hebimaru",
+  "level": 40,
+  "respawn_s": 25000,
+  "sprite": 18,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   256,
+   256
+  ],
+  "hp": 10000
+ },
+ {
+  "id": 47,
+  "name": "Guren",
+  "level": 35,
+  "respawn_s": 600,
+  "sprite": 59,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 3800
+ },
+ {
+  "id": 80,
+  "name": "Gangster Senkoji",
+  "level": 26,
+  "respawn_s": 300,
+  "sprite": 251,
+  "maps": [
+   "Train Cabin Middle A"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 1100
+ },
+ {
+  "id": 81,
+  "name": "Koji",
+  "level": 40,
+  "respawn_s": 600,
+  "sprite": 102,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 7000
+ },
+ {
+  "id": 82,
+  "name": "Kiemon",
+  "level": 43,
+  "respawn_s": 600,
+  "sprite": 103,
+  "maps": [
+   "Southern Bandit Encampment"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 6600
+ },
+ {
+  "id": 83,
+  "name": "Ieyasu",
+  "level": 49,
+  "respawn_s": 600,
+  "sprite": 429,
+  "maps": [
+   "Bandit Final Boss"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 10000
+ },
+ {
+  "id": 93,
+  "name": "Tause",
+  "level": 40,
+  "respawn_s": 300,
+  "sprite": 110,
+  "maps": [
+   "Icy Pathway"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 2100
+ },
+ {
+  "id": 94,
+  "name": "Kariyuse",
+  "level": 42,
+  "respawn_s": 300,
+  "sprite": 113,
+  "maps": [
+   "Split Arch"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 2560
+ },
+ {
+  "id": 95,
+  "name": "Chimeriko",
+  "level": 45,
+  "respawn_s": 600,
+  "sprite": 244,
+  "maps": [
+   "Cursed Cave (2F)"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 13600
+ },
+ {
+  "id": 103,
+  "name": "Torii",
+  "level": 49,
+  "respawn_s": 600,
+  "sprite": 248,
+  "maps": [
+   "Bandit Chief's Yard"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 8800
+ },
+ {
+  "id": 105,
+  "name": "Rabid Wolf",
+  "level": 18,
+  "respawn_s": 180,
+  "sprite": 607,
+  "maps": [],
+  "on_site": false,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 450
+ },
+ {
+  "id": 116,
+  "name": "Gafuki",
+  "level": 40,
+  "respawn_s": 600,
+  "sprite": 129,
+  "maps": [
+   "Takumi Castle"
+  ],
+  "on_site": true,
+  "cell": [
+   90,
+   90
+  ],
+  "hp": 8900
+ },
+ {
+  "id": 122,
+  "name": "The Grinch",
+  "level": 20,
+  "respawn_s": 3600,
+  "sprite": 130,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 330
+ },
+ {
+  "id": 131,
+  "name": "Nelinel",
+  "level": 44,
+  "respawn_s": 300,
+  "sprite": 140,
+  "maps": [
+   "Nelinel's Hideout"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 2720
+ },
+ {
+  "id": 132,
+  "name": "Reain",
+  "level": 46,
+  "respawn_s": 300,
+  "sprite": 428,
+  "maps": [
+   "Lake Stasis"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 3040
+ },
+ {
+  "id": 133,
+  "name": "Chei",
+  "level": 47,
+  "respawn_s": 300,
+  "sprite": 144,
+  "maps": [
+   "Lake Stasis"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 3480
+ },
+ {
+  "id": 161,
+  "name": "Frosty the Snownin",
+  "level": 20,
+  "respawn_s": 1800,
+  "sprite": 159,
+  "maps": [],
+  "on_site": false,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 100000
+ },
+ {
+  "id": 164,
+  "name": "Koitaru",
+  "level": 50,
+  "respawn_s": 1800,
+  "sprite": 167,
+  "maps": [
+   "Cursed Laboratory Entrance"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 26500
+ },
+ {
+  "id": 165,
+  "name": "Gangster Daimaru",
+  "level": 28,
+  "respawn_s": 300,
+  "sprite": 412,
+  "maps": [
+   "Train Cabin Middle C"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 1320
+ },
+ {
+  "id": 166,
+  "name": "Gangster Han",
+  "level": 30,
+  "respawn_s": 300,
+  "sprite": 267,
+  "maps": [
+   "Train Cabin Front"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 2100
+ },
+ {
+  "id": 197,
+  "name": "Kuraken",
+  "level": 60,
+  "respawn_s": 1800,
+  "sprite": 209,
+  "maps": [
+   "South Eastern Sea II"
+  ],
+  "on_site": true,
+  "cell": [
+   128,
+   128
+  ],
+  "hp": 35000
+ },
+ {
+  "id": 237,
+  "name": "The Zombie Grinch",
+  "level": 20,
+  "respawn_s": 3600,
+  "sprite": 130,
+  "maps": [],
+  "on_site": false,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 22000
+ },
+ {
+  "id": 238,
+  "name": "Zombie Snowman",
+  "level": 30,
+  "respawn_s": 1800,
+  "sprite": 221,
+  "maps": [],
+  "on_site": false,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 11000
+ },
+ {
+  "id": 239,
+  "name": "Zombie Frosty",
+  "level": 50,
+  "respawn_s": 1800,
+  "sprite": 221,
+  "maps": [],
+  "on_site": false,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 44000
+ },
+ {
+  "id": 240,
+  "name": "Zombie Snownin",
+  "level": 20,
+  "respawn_s": 1800,
+  "sprite": 159,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 55000
+ },
+ {
+  "id": 241,
+  "name": "Dark Weasel",
+  "level": 53,
+  "respawn_s": 1800,
+  "sprite": 236,
+  "maps": [
+   "North Desert Valley"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 13200
+ },
+ {
+  "id": 244,
+  "name": "Dark Monkey King",
+  "level": 57,
+  "respawn_s": 1800,
+  "sprite": 241,
+  "maps": [
+   "Hyoketsu Outskirts"
+  ],
+  "on_site": true,
+  "cell": [
+   98,
+   98
+  ],
+  "hp": 23900
+ },
+ {
+  "id": 245,
+  "name": "General Nobu",
+  "level": 59,
+  "respawn_s": 600,
+  "sprite": 242,
+  "maps": [
+   "Iron City Tower"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 29950
+ },
+ {
+  "id": 246,
+  "name": "Admiral Mitsuhide",
+  "level": 60,
+  "respawn_s": 600,
+  "sprite": 226,
+  "maps": [
+   "Iron City Tower"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 32700
+ },
+ {
+  "id": 256,
+  "name": "Captain Midora",
+  "level": 58,
+  "respawn_s": 1800,
+  "sprite": 585,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 26069
+ },
+ {
+  "id": 257,
+  "name": "Gamakura",
+  "level": 62,
+  "respawn_s": 2700,
+  "sprite": 396,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 37250
+ },
+ {
+  "id": 260,
+  "name": "Angry Larva",
+  "level": 5,
+  "respawn_s": 300,
+  "sprite": 276,
+  "maps": [
+   "3 Way Road Split",
+   "Dry Sand Grounds",
+   "Leaf Village Southern Outskirts",
+   "Mountain Side",
+   "Sand Nesting Ground",
+   "Silky Crater",
+   "Slight Slope"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 100
+ },
+ {
+  "id": 261,
+  "name": "Enraged Wolf",
+  "level": 13,
+  "respawn_s": 300,
+  "sprite": 607,
+  "maps": [
+   "Mountain Peak",
+   "Outskirts Dead End",
+   "Water Crossing"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 330
+ },
+ {
+  "id": 262,
+  "name": "Big Scorpion",
+  "level": 10,
+  "respawn_s": 300,
+  "sprite": 275,
+  "maps": [
+   "Desert Palms",
+   "Howling Canyon"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 165
+ },
+ {
+  "id": 263,
+  "name": "Crazy Spider",
+  "level": 10,
+  "respawn_s": 300,
+  "sprite": 277,
+  "maps": [
+   "Lake Bell",
+   "Moist Plains",
+   "Mountain Peak",
+   "Near the Valley"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 160
+ },
+ {
+  "id": 264,
+  "name": "Overgrown Stinger",
+  "level": 12,
+  "respawn_s": 300,
+  "sprite": 285,
+  "maps": [
+   "Howling Canyon",
+   "Sand Hive Grounds"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 245
+ },
+ {
+  "id": 265,
+  "name": "Big Snake",
+  "level": 35,
+  "respawn_s": 300,
+  "sprite": 278,
+  "maps": [
+   "Abandoned Lair"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 1180
+ },
+ {
+  "id": 266,
+  "name": "Spicy Venomous Snake",
+  "level": 37,
+  "respawn_s": 300,
+  "sprite": 279,
+  "maps": [
+   "Abandoned Lair"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 1250
+ },
+ {
+  "id": 267,
+  "name": "Enraged Tiger",
+  "level": 18,
+  "respawn_s": 300,
+  "sprite": 281,
+  "maps": [
+   "Striped Lake",
+   "The Forest Exit"
+  ],
+  "on_site": true,
+  "cell": [
+   144,
+   144
+  ],
+  "hp": 465
+ },
+ {
+  "id": 268,
+  "name": "Huge White Tiger",
+  "level": 22,
+  "respawn_s": 300,
+  "sprite": 280,
+  "maps": [
+   "Path to the River Country",
+   "Sea Breeze Vale"
+  ],
+  "on_site": true,
+  "cell": [
+   144,
+   144
+  ],
+  "hp": 700
+ },
+ {
+  "id": 269,
+  "name": "Giant Cursed Host",
+  "level": 43,
+  "respawn_s": 300,
+  "sprite": 282,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 2100
+ },
+ {
+  "id": 270,
+  "name": "Huge Scarab",
+  "level": 28,
+  "respawn_s": 300,
+  "sprite": 287,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 845
+ },
+ {
+  "id": 271,
+  "name": "King Bear",
+  "level": 41,
+  "respawn_s": 300,
+  "sprite": 288,
+  "maps": [
+   "Forest Near the Ledge"
+  ],
+  "on_site": true,
+  "cell": [
+   144,
+   144
+  ],
+  "hp": 1650
+ },
+ {
+  "id": 272,
+  "name": "Fat Tunneller",
+  "level": 22,
+  "respawn_s": 300,
+  "sprite": 283,
+  "maps": [
+   "Beach Cave",
+   "Dune Corridor",
+   "Forgotten Sands"
+  ],
+  "on_site": true,
+  "cell": [
+   135,
+   135
+  ],
+  "hp": 620
+ },
+ {
+  "id": 273,
+  "name": "Mad Desert Coyote",
+  "level": 14,
+  "respawn_s": 300,
+  "sprite": 274,
+  "maps": [
+   "Desert Oasis",
+   "Dustwallow Canyon",
+   "Howling Canyon II",
+   "West Desert Valley"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 330
+ },
+ {
+  "id": 274,
+  "name": "Mother Scarab",
+  "level": 17,
+  "respawn_s": 300,
+  "sprite": 286,
+  "maps": [
+   "Desert Cave Entrance"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 465
+ },
+ {
+  "id": 275,
+  "name": "Angry Hawk",
+  "level": 39,
+  "respawn_s": 300,
+  "sprite": 289,
+  "maps": [
+   "Toad Mountain Route"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 1625
+ },
+ {
+  "id": 276,
+  "name": "Bad Raccoon Bandit",
+  "level": 42,
+  "respawn_s": 300,
+  "sprite": 290,
+  "maps": [
+   "Toad Mountain Passage"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 2200
+ },
+ {
+  "id": 277,
+  "name": "Fierce Dragonfly",
+  "level": 10,
+  "respawn_s": 300,
+  "sprite": 292,
+  "maps": [
+   "Big Slope",
+   "Land of Water Bounty Station",
+   "Oak Trail",
+   "Windy Pond"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 165
+ },
+ {
+  "id": 278,
+  "name": "Spirit Fox",
+  "level": 14,
+  "respawn_s": 300,
+  "sprite": 293,
+  "maps": [
+   "By The River",
+   "Oak Trail"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 330
+ },
+ {
+  "id": 279,
+  "name": "Raging Boar",
+  "level": 18,
+  "respawn_s": 300,
+  "sprite": 294,
+  "maps": [
+   "Misty Hides",
+   "Verdant Edge II"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 455
+ },
+ {
+  "id": 280,
+  "name": "Evil Black Boar",
+  "level": 22,
+  "respawn_s": 300,
+  "sprite": 295,
+  "maps": [
+   "Land of Water Port",
+   "Riverbend Vale"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 660
+ },
+ {
+  "id": 281,
+  "name": "Mad Emperor Penguin",
+  "level": 56,
+  "respawn_s": 450,
+  "sprite": 297,
+  "maps": [
+   "Iron Cave"
+  ],
+  "on_site": true,
+  "cell": [
+   126,
+   126
+  ],
+  "hp": 5800
+ },
+ {
+  "id": 282,
+  "name": "Alpha Snow Leopard",
+  "level": 58,
+  "respawn_s": 450,
+  "sprite": 296,
+  "maps": [
+   "Iron Forest"
+  ],
+  "on_site": true,
+  "cell": [
+   120,
+   120
+  ],
+  "hp": 7100
+ },
+ {
+  "id": 303,
+  "name": "Bear Hermit",
+  "level": 36,
+  "respawn_s": 600,
+  "sprite": 316,
+  "maps": [
+   "Bear Hermit Hideout"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 6000
+ },
+ {
+  "id": 310,
+  "name": "Romaji",
+  "level": 54,
+  "respawn_s": 1200,
+  "sprite": 331,
+  "maps": [
+   "Hunter's March"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 21000
+ },
+ {
+  "id": 313,
+  "name": "Yuno",
+  "level": 46,
+  "respawn_s": 600,
+  "sprite": 354,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 8000
+ },
+ {
+  "id": 314,
+  "name": "Chimamire",
+  "level": 60,
+  "respawn_s": 1800,
+  "sprite": 351,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 36000
+ },
+ {
+  "id": 315,
+  "name": "Guard Hayate",
+  "level": 50,
+  "respawn_s": 300,
+  "sprite": 359,
+  "maps": [
+   "Hyoketsu Prison"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 6500
+ },
+ {
+  "id": 316,
+  "name": "Guard Yetsuo",
+  "level": 50,
+  "respawn_s": 300,
+  "sprite": 360,
+  "maps": [
+   "Hyoketsu Prison"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 5000
+ },
+ {
+  "id": 317,
+  "name": "Guard Kazuo",
+  "level": 50,
+  "respawn_s": 300,
+  "sprite": 361,
+  "maps": [
+   "Hyoketsu Prison"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 4500
+ },
+ {
+  "id": 325,
+  "name": "Warden Haoya",
+  "level": 50,
+  "respawn_s": 600,
+  "sprite": 363,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 10000
+ },
+ {
+  "id": 326,
+  "name": "Reyha",
+  "level": 42,
+  "respawn_s": 600,
+  "sprite": 425,
+  "maps": [
+   "Whispering Dunes"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 10000
+ },
+ {
+  "id": 332,
+  "name": "Keldo",
+  "level": 31,
+  "respawn_s": 600,
+  "sprite": 390,
+  "maps": [
+   "Fallen Stones Gorge"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 5000
+ },
+ {
+  "id": 333,
+  "name": "Leno",
+  "level": 32,
+  "respawn_s": 600,
+  "sprite": 369,
+  "maps": [
+   "Fallen Stones Gorge"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 3500
+ },
+ {
+  "id": 334,
+  "name": "Enraged Wild Rabbit",
+  "level": 32,
+  "respawn_s": 300,
+  "sprite": 414,
+  "maps": [
+   "Cascade Trail"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 1250
+ },
+ {
+  "id": 336,
+  "name": "Mother Crystal Slug",
+  "level": 42,
+  "respawn_s": 600,
+  "sprite": 424,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 4200
+ },
+ {
+  "id": 337,
+  "name": "Eddie",
+  "level": 49,
+  "respawn_s": 600,
+  "sprite": 427,
+  "maps": [
+   "Frozen Stream"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 10200
+ },
+ {
+  "id": 338,
+  "name": "Nina",
+  "level": 48,
+  "respawn_s": 600,
+  "sprite": 141,
+  "maps": [
+   "Frozen Stream"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 9120
+ },
+ {
+  "id": 339,
+  "name": "Karoshi",
+  "level": 50,
+  "respawn_s": 600,
+  "sprite": 104,
+  "maps": [
+   "Abandoned Wolves Den"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 17500
+ },
+ {
+  "id": 417,
+  "name": "Shinkai Crab",
+  "level": 56,
+  "respawn_s": 600,
+  "sprite": 559,
+  "maps": [
+   "Coral Walk"
+  ],
+  "on_site": true,
+  "cell": [
+   192,
+   192
+  ],
+  "hp": 16000
+ },
+ {
+  "id": 422,
+  "name": "Red Oni",
+  "level": 70,
+  "respawn_s": 300,
+  "sprite": 405,
+  "maps": [
+   "Spiritfall Grotto"
+  ],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 8500
+ },
+ {
+  "id": 439,
+  "name": "Ongaku",
+  "level": 71,
+  "respawn_s": 600,
+  "sprite": 327,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 21510
+ },
+ {
+  "id": 440,
+  "name": "Jirou",
+  "level": 72,
+  "respawn_s": 600,
+  "sprite": 545,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 26292
+ },
+ {
+  "id": 441,
+  "name": "Sukon",
+  "level": 73,
+  "respawn_s": 600,
+  "sprite": 584,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 27810
+ },
+ {
+  "id": 442,
+  "name": "Kikkumaru",
+  "level": 74,
+  "respawn_s": 600,
+  "sprite": 325,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 24150
+ },
+ {
+  "id": 443,
+  "name": "Tengu",
+  "level": 75,
+  "respawn_s": 600,
+  "sprite": 544,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   96,
+   96
+  ],
+  "hp": 40000
+ },
+ {
+  "id": 449,
+  "name": "Great Blood Shark",
+  "level": 54,
+  "respawn_s": 600,
+  "sprite": 557,
+  "maps": [
+   "South Eastern Sea V"
+  ],
+  "on_site": true,
+  "cell": [
+   128,
+   128
+  ],
+  "hp": 2200
+ },
+ {
+  "id": 469,
+  "name": "Angry Moth",
+  "level": 50,
+  "respawn_s": 300,
+  "sprite": 423,
+  "maps": [
+   "River Outskirts II"
+  ],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 2500
+ },
+ {
+  "id": 478,
+  "name": "Werewolf",
+  "level": 100,
+  "respawn_s": 1800,
+  "sprite": 582,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 8000
+ },
+ {
+  "id": 480,
+  "name": "Guard Hayate",
+  "level": 50,
+  "respawn_s": 3600,
+  "sprite": 359,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 5000
+ },
+ {
+  "id": 481,
+  "name": "Guard Yetsuo",
+  "level": 50,
+  "respawn_s": 3600,
+  "sprite": 360,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 3000
+ },
+ {
+  "id": 482,
+  "name": "Guard Kazuo",
+  "level": 50,
+  "respawn_s": 3600,
+  "sprite": 361,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 3500
+ },
+ {
+  "id": 483,
+  "name": "Warden Haoya",
+  "level": 50,
+  "respawn_s": 3600,
+  "sprite": 363,
+  "maps": [],
+  "on_site": true,
+  "cell": [
+   64,
+   64
+  ],
+  "hp": 8000
+ }
+]

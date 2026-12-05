@@ -1,0 +1,69 @@
+# Nin Boss Timer
+
+Overlay de respawn de bosses para o **Nin Online**. Ele fica por cima do jogo, avista o boss pela tela, conta o respawn por mapa e avisa quando ele nasce. Também sincroniza a lista com os amigos por um **grupo privado**, sem conta.
+
+> Projeto de fã, não oficial. Não tem relação com os criadores do Nin Online.
+
+## Baixar
+
+**[Baixar a última versão (BossTimer-win64.zip)](https://github.com/Salilo/nin-boss-timer/releases/latest)**
+
+1. Extraia o `.zip` inteiro numa pasta.
+2. Abra o `BossTimer.exe` com o jogo aberto e visível (janela ou tela cheia sem borda).
+3. Windows 10/11 64 bits. Não precisa instalar Python.
+
+O Windows ou o antivírus pode avisar sobre um programa novo, porque o executável não é assinado. O código-fonte está aqui para conferência.
+
+## Como funciona
+
+- **Só lê a imagem da janela do jogo** (captura de tela). Não injeta nada, não lê a memória do jogo e não manda tecla nem clique para ele.
+- **Nome do mapa:** OCR do Windows (já vem no sistema) no canto inferior esquerdo.
+- **Boss:** lê o painel de vida do boss no topo da tela (nome e barra). Ao selecionar um boss, ele entra na lista como *avistado*.
+- **Timer:** começa quando a barra chega ao ponto definido para a vida do boss (boss fraco: no primeiro dano; forte: mais perto da morte). O respawn vem dos dados do cliente do jogo.
+- Cada boss da lista tem **▶ / II** (iniciar, pausar) e **✕** (tirar). Boss avistado fica na lista até morrer, você iniciar à mão ou tirar.
+- **+ Chefe** abre a lista com o rosto de cada boss para adicionar à mão.
+
+## Grupo privado (sem conta)
+
+- **Criar grupo** gera um código aleatório de 12 caracteres. Quem tem o código (ou o link) vê e edita a lista; ninguém mais.
+- **Copiar código** / **Copiar link** para mandar aos amigos. No site: <https://nin-trade.pages.dev/#/boss-party>
+- Quem não tem o programa pode abrir o link no navegador: a página mostra os timers e **apita quando o boss nasce** (deixe a aba aberta).
+- Não publique o código em lugar aberto. Quem tiver o código pode alterar a lista.
+- A sincronização usa o Supabase Realtime (Broadcast); os timers não ficam guardados em servidor.
+
+## Ajustes
+
+Arquivo `config.json` em `%APPDATA%\NinBossTimer` (versão `.exe`) ou na pasta do projeto (código-fonte):
+
+| Chave | O que faz |
+|---|---|
+| `trigger_points` | `[vida máxima do boss, % da barra em que o timer começa]`, com interpolação entre os pontos |
+| `map_roi`, `boss_roi` | onde ficam o nome do mapa e o painel do boss (frações da janela) |
+| `bar_full_frac` | largura da barra cheia / largura da janela |
+| `opacity`, `sound` | transparência e som |
+| `hide_from_capture` | esconde a janelinha de prints |
+
+`bosstimer.log` (mesma pasta) registra o que o programa viu: mapa, painel que apareceu/sumiu, gatilho e morte. Ajuda a diagnosticar problemas.
+
+Se o jogo estiver com outra interface/escala e o programa não ler o mapa ou o boss, rode `BossTimer.exe --selftest` (confere o OCR) ou `python -m bosstimer.app --calibrate` (código-fonte), que salva recortes em `debug/`.
+
+## Limites conhecidos
+
+- Só avista o boss que está **selecionado** (painel de vida na tela). Fora disso, use **+ Chefe**.
+- Se você perder o alvo antes de a barra chegar ao ponto do gatilho, o timer não começa sozinho: use **▶**.
+- O timer começa um pouco **antes** da morte real (no ponto do gatilho).
+- A lista de bosses vem do cliente do jogo numa data fixa (`data/bosses.json`); bosses novos podem faltar.
+
+## Rodar pelo código
+
+```
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m bosstimer.app
+```
+
+Gerar o executável: `build_exe.bat` (precisa do PyInstaller: `pip install pyinstaller`).
+
+## Licença
+
+MIT. Os dados dos bosses e as imagens dos rostos vêm do cliente do Nin Online e pertencem aos seus donos.
