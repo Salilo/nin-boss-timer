@@ -1,20 +1,36 @@
-# Nin Boss Timer
+# Nin Hub Overlay
 
-Overlay de respawn de bosses para o **Nin Online**. Ele fica por cima do jogo, avista o boss pela tela, conta o respawn por mapa e avisa quando ele nasce. Também sincroniza a lista com os amigos por um **grupo privado**, sem conta.
+Overlay para o **Nin Online**, do [Nin Hub](https://nin-trade.pages.dev). Ele fica por cima do jogo e faz três coisas:
+
+- **Bosses:** avista o boss pela tela, conta o respawn por mapa, avisa quando ele nasce e sincroniza a lista com os amigos por um **grupo privado**, sem conta.
+- **Mapa-múndi:** com o mapa aberto, mostra minérios, monstros (e quantos nascem), peixes com a chance de cada um, drops, e uma busca por mobs, itens, minérios e mapas — tudo com os dados do site.
+- **Lojas:** lê a loja de um jogador aberta no jogo e registra no site, com a sua conta (opcional, dá para desligar nas configurações).
+
+> Antes se chamava *Nin Boss Timer*. A configuração e os timers da versão antiga são levados para a pasta nova automaticamente.
 
 > Projeto de fã, não oficial. Não tem relação com os criadores do Nin Online.
 
 ## Baixar
 
-**[Baixar a última versão (BossTimer.exe)](https://github.com/Salilo/nin-boss-timer/releases/latest/download/BossTimer.exe)** · [todas as versões](https://github.com/Salilo/nin-boss-timer/releases)
+**[Baixar a última versão (NinHubOverlay.exe)](https://github.com/Salilo/nin-hub-overlay/releases/latest/download/NinHubOverlay.exe)** · [todas as versões](https://github.com/Salilo/nin-hub-overlay/releases)
 
-1. É um arquivo só: salve o `BossTimer.exe` onde quiser (não precisa instalar nem extrair).
-2. Abra o `BossTimer.exe` com o jogo aberto e visível (janela ou tela cheia sem borda). A primeira abertura demora alguns segundos (ele se descompacta sozinho).
+1. É um arquivo só: salve o `NinHubOverlay.exe` onde quiser (não precisa instalar nem extrair).
+2. Abra o `NinHubOverlay.exe` com o jogo aberto e visível (janela ou tela cheia sem borda). A primeira abertura demora alguns segundos (ele se descompacta sozinho).
 3. Windows 10/11 64 bits. Não precisa instalar Python.
 
 O Windows ou o antivírus pode avisar sobre um programa novo, porque o executável não é assinado. O código-fonte está aqui para conferência.
 
-## Como funciona
+## Mapa-múndi
+
+Abra o mapa-múndi do jogo e o overlay aparece junto, sem você ligar nada. Ele reconhece o mapa pela imagem da tela (os botões verdes + − do canto) e esconde tudo quando você fecha o mapa.
+
+- **Painel do mapa selecionado:** na zona preta do painel do jogo, inimigos com a quantidade que nasce, minérios, e peixes com a chance média de cada um, coloridos pela raridade.
+- **No próprio mapa:** ícones de minério e selos de monstros nos mapas, que acompanham o arrasto e a inércia do mapa. Funciona mesmo em mapas que você ainda não visitou: o programa traz o layout do mundo pronto (`data/layout-mundo.json`).
+- **Busca** embaixo da busca do jogo: mobs, itens, minérios e mapas, com onde nascem, drops e quem dropa.
+- **⚙ Configurações** (ao lado do X do jogo): tecla do mapa, velocidade, opacidade, tamanho dos ícones, a conta do site e toda a configuração dos bosses; **⟳** recarrega o que está na tela.
+- Continua **só lendo a imagem**: não injeta nada nem lê a memória do jogo. A única coisa que o programa faz com o mouse é ler a posição dele.
+
+## Como funciona (bosses)
 
 - **Só lê a imagem da janela do jogo** (captura de tela). Não injeta nada, não lê a memória do jogo e não manda tecla nem clique para ele.
 - **Nome do mapa:** OCR do Windows (já vem no sistema) no canto inferior esquerdo.
@@ -39,7 +55,7 @@ O Windows ou o antivírus pode avisar sobre um programa novo, porque o executáv
 
 ## Ajustes
 
-Arquivo `config.json` em `%APPDATA%\NinBossTimer` (versão `.exe`) ou na pasta do projeto (código-fonte):
+Arquivo `config.json` em `%APPDATA%\NinHubOverlay` (versão `.exe`) ou na pasta do projeto (código-fonte):
 
 | Chave | O que faz |
 |---|---|
@@ -48,18 +64,17 @@ Arquivo `config.json` em `%APPDATA%\NinBossTimer` (versão `.exe`) ou na pasta d
 | `bar_full_frac` | largura da barra cheia / largura da janela |
 | `opacity`, `sound`, `ui_scale`, `topmost` | transparência, som, tamanho e sempre por cima (também no ⚙) |
 | `drops_key`, `item_key` | tecla dos drops do boss e da info do item: `shift`, `ctrl`, `alt` ou `off` |
-| `hide_from_capture` | esconde a janelinha de prints (por padrão ela aparece nos prints; o programa apaga a própria janela da imagem que ele lê, então o OCR nunca lê o texto dele) |
 
 `bosstimer.log` (mesma pasta) registra o que o programa viu: mapa, painel que apareceu/sumiu, gatilho e morte. Ajuda a diagnosticar problemas.
 
-Se o jogo estiver com outra interface/escala e o programa não ler o mapa ou o boss, rode `BossTimer.exe --selftest` (confere o OCR) ou `python -m bosstimer.app --calibrate` (código-fonte), que salva recortes em `debug/`.
+Se o jogo estiver com outra interface/escala e o programa não ler o mapa ou o boss, rode `NinHubOverlay.exe --selftest` (confere o OCR) ou `python -m bosstimer.app --calibrate` (código-fonte), que salva recortes em `debug/`.
 
 ## Limites conhecidos
 
 - Só avista o boss que está **selecionado** (painel de vida na tela). Fora disso, use **+ Chefe**.
 - Se você perder o alvo antes de a barra chegar ao ponto do gatilho, o timer não começa sozinho: use **▶**.
 - O timer começa um pouco **antes** da morte real (no ponto do gatilho).
-- A lista de bosses vem do cliente do jogo e os drops vêm do site, ambos numa data fixa (`data/bosses.json`, `data/drops.json`); bosses e drops novos podem faltar até sair uma versão nova.
+- Os dados do mapa-múndi (minérios, mobs, peixes, itens) vêm do site e ficam em cache por 24 h. A lista de bosses vem do cliente do jogo e os drops vêm do site, ambos numa data fixa (`data/bosses.json`, `data/drops.json`); bosses e drops novos podem faltar até sair uma versão nova.
 
 ## Rodar pelo código
 
@@ -69,7 +84,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m bosstimer.app
 ```
 
-Gerar o executável: `build_onefile.bat` (um `.exe` só, em `dist\BossTimer.exe`) ou `build_exe.bat` (pasta) — precisa do PyInstaller: `pip install pyinstaller`.
+Gerar o executável: `build_onefile.bat` (um `.exe` só, em `dist\NinHubOverlay.exe`) ou `build_exe.bat` (pasta) — precisa do PyInstaller: `pip install pyinstaller`.
 
 ## Licença
 

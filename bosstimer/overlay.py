@@ -1,4 +1,4 @@
-"""Janela do Boss Timer (overlay sobre o jogo). Visual no estilo do Leaf Overlay: painéis escuros, destaque roxo,
+"""Janela do Nin Hub Overlay (overlay sobre o jogo). Visual no estilo do Leaf Overlay: painéis escuros, destaque roxo,
 verde = nasceu, âmbar = quase, barra de progresso em cada timer. O fundo da janela é transparente e deixa o clique
 passar para o jogo; só os painéis e botões pegam o mouse."""
 import json
@@ -7,15 +7,18 @@ import threading
 import time
 import tkinter as tk
 
-from bosstimer import app, core, items, room
+from bosstimer import app, core, dock, items, oremap, room, shop, shopui
+from bosstimer.roundui import RFrame, RBtn, fit_all
 
 KEY = "#010203"                      # cor "furada": transparente e não pega clique
-PANEL, BORDER = "#0a0d16", "#38336a"
-ACC, OK, WARN, MEU = "#8f7bff", "#5fd39a", "#ffc872", "#6fb6ff"
-TXT, MUT = "#eef1f8", "#9aa4bd"
-BTN, BTN_HOT = "#1f1e3b", "#322e5c"
+# mesma paleta do overlay do mapa-múndi: vidro escuro, acento dourado, cantos arredondados
+BG, PANEL, CARD2, BOX = "#101014", "#17171c", "#202027", "#09090c"
+BORDER, ACC, GOLD_LT = "#4a3d24", "#e8b04a", "#ffd58a"
+OK, WARN, MEU = "#5fd39a", "#ffc872", "#6fb6ff"
+TXT, MUT = "#f3f1ee", "#9a9aa5"
+BTN, BTN_HOT = "#202027", "#3a2f17"
 FONT = ("Segoe UI", 9)
-MONO = ("Consolas", 14, "bold")
+MONO = ("Consolas", 13, "bold")
 
 
 _ICONS = {}
@@ -88,6 +91,9 @@ class Overlay:
         self.index = items.ItemIndex()
         self.watch = items.ItemWatcher(self.index, lambda: self.cfg["window_title"])
         self.settings = None
+        self.shop_mode, self.shop_items, self.shop_owner, self.shop_map, self.shop_last = "", [], "", None, None
+        self.shop_q = queue.Queue()   # resultados das chamadas ao site (feitas em thread) para o laço do tk
+        self.shopw = shop.ShopWatcher(cfg, self.index, lambda: bool(self.cfg.get("shop_token")) and shop.reading_on(self.cfg), lambda: self.shop_mode == "collect", app.log)
         self.scanner = app.Scanner(cfg, bosses, maps, self.timers, lambda b: self.pub.kick.set())
         self.alerted = set()
         try:
@@ -102,27 +108,38 @@ class Overlay:
         self.base_scaling = r.winfo_fpixels("1i") / 72
         self.sc = max(0.5, cfg["ui_scale"] / 100)
         r.tk.call("tk", "scaling", self.base_scaling * self.sc)
-        r.title("Boss Timer")
+        r.title("Nin Hub Overlay")
         r.overrideredirect(True)
         r.attributes("-topmost", cfg["topmost"], "-alpha", cfg["opacity"] / 100, "-transparentcolor", KEY)
         r.configure(bg=KEY)
         r.geometry(cfg.get("pos", "+40+200"))
-        self.box = tk.Frame(r, bg=KEY)
-        self.box.pack(padx=5, pady=5)
+        self.shell = RFrame(r, fill=BG, outline=BORDER, radius=14, bg=KEY, autowidth=True)
+        self.shell.pack(padx=4, pady=4)
+        self.box = tk.Frame(self.shell.inner, bg=BG)
+        self.box.pack(padx=8, pady=8)
+        tk.Frame(self.box, bg=BG, height=1, width=self.px(380)).pack()   # largura mínima (cabe a barra de cima inteira)
         self.build_top()
         self.panels = {}
         self.build_opacity()
         self.build_group()
+        self.build_shop()
         self.build_list()
-        self.live = self.panel_frame()
-        self.live_lab = tk.Label(self.live, text="", bg=PANEL, fg=WARN, font=("Segoe UI", 9, "bold"), anchor="w")
-        self.live_lab.pack(fill="x", padx=6, pady=(4, 2))
-        self.live_bar = tk.Frame(self.live, bg="#2a2540", height=4)
-        self.live_bar.pack(fill="x", padx=6, pady=(0, 5))
-        self.live_fill = tk.Frame(self.live_bar, bg=ACC, height=4)
+        self.live_card = self.panel_frame()
+        self.live = self.live_card.inner
+        self.live_lab = tk.Label(self.live, text="", bg=PANEL, fg=GOLD_LT, font=("Segoe UI", 10, "bold"), anchor="w")
+        self.live_lab.pack(fill="x", padx=8, pady=(6, 4))
+        self.live_bar = tk.Frame(self.live, bg="#26262d", height=8)
+        self.live_bar.pack(fill="x", padx=8, pady=(0, 8))
+        self.live_fill = tk.Frame(self.live_bar, bg=ACC, height=8)
         self.live_fill.place(x=0, y=0, relheight=1, relwidth=0)
         self.live_frame_visible = False
-        self.rows_frame = tk.Frame(self.box, bg=KEY)
+        self.shop_bar = tk.Frame(self.box, bg=BG)   # só aparece com uma loja aberta no jogo
+        self.shop_btn = self.btn(self.shop_bar, "Registrar loja", self.start_register, fg=OK, accent=True)
+        self.shop_btn_on = False
+        self.shop_bar_lab = tk.Label(self.shop_bar, text="", bg=BG, fg=MUT, font=("Segoe UI", 8))
+        self.shop_bar_lab.pack(side="left", padx=4)
+        self.shop_bar_on = False
+        self.rows_frame = tk.Frame(self.box, bg=BG)
         self.rows_frame.pack(fill="x")
         self.empty = tk.Label(self.box, text="", bg=PANEL, fg=MUT, font=("Segoe UI", 8), padx=8, pady=4,
                               highlightthickness=1, highlightbackground=BORDER)
@@ -130,15 +147,20 @@ class Overlay:
                               highlightthickness=1, highlightbackground=BORDER, wraplength=300, justify="left")
         self._toast_job = None
         r.update_idletasks()
-        if cfg.get("hide_from_capture"):
-            core.hide_from_capture(core.user32.GetParent(r.winfo_id()) or r.winfo_id())
         self.pub.start()
         self.recv.start()
         self.watch.start()
+        self.shopw.start()
         self.scanner.start()
         self.hidden = False
         self.cmds = queue.Queue()
         self.toggle_was_down = False
+        self.ore_was_down = False
+        self.oremap = oremap.OreMap(self.root, cfg, lambda: self.cfg["window_title"])
+        self.dock = dock.Dock(self.root, cfg, lambda: self.cfg["window_title"], self.oremap)
+        self.dock.overlay = self   # as configurações do mapa-múndi também controlam a janelinha de bosses
+        if cfg.get("oremap_auto", True):
+            self.oremap.toggle()   # o overlay do mapa-múndi fica sempre ligado: só aparece com o mapa aberto
         self.tray = None
         self.start_tray()
         self.tick()
@@ -153,51 +175,50 @@ class Overlay:
 
     # ---------- construção ----------
     def panel_frame(self, pack=True):
-        f = tk.Frame(self.box, bg=PANEL, highlightthickness=1, highlightbackground=BORDER)
-        return f
+        """Cartão arredondado (devolve o RFrame; o conteúdo vai em .inner)."""
+        return RFrame(self.box, fill=PANEL, outline=BORDER, radius=14, padx=4, pady=4)
 
-    def btn(self, parent, text, cmd, fg=TXT, width=None, bold=False):
-        b = tk.Button(parent, text=text, command=cmd, relief="flat", bd=0, bg=BTN, fg=fg, activebackground=BTN_HOT,
-                      activeforeground=fg, cursor="hand2", padx=6, pady=1, width=width,
-                      font=("Segoe UI", 9, "bold" if bold else "normal"), highlightthickness=1, highlightbackground=BORDER)
-        b.bind("<Enter>", lambda e: b.config(bg=BTN_HOT))
-        b.bind("<Leave>", lambda e: b.config(bg=BTN))
-        return b
+    def btn(self, parent, text, cmd, fg=TXT, width=None, bold=False, icon=False, size=26, accent=False):
+        return RBtn(parent, text, cmd, fg=fg, normal=BTN, hot=BTN_HOT, outline=ACC if accent else BORDER, icon=icon, size=size, radius=12,
+                    padx=8, pady=1, font=("Segoe UI", 8, "bold" if bold or accent else "normal"))
 
     def build_top(self):
-        top = tk.Frame(self.box, bg=PANEL, highlightthickness=1, highlightbackground=BORDER)
-        top.pack(fill="x", pady=(0, 4))
-        grip = tk.Label(top, text="⋮⋮", bg=PANEL, fg=MUT, cursor="fleur", font=("Segoe UI", 9, "bold"))
-        grip.pack(side="left", padx=(5, 2))
+        top = self.top_bar = tk.Frame(self.box, bg=BG)
+        top.pack(fill="x", pady=(0, 5))
+        tk.Frame(top, bg=ACC, width=3, height=16).pack(side="left", padx=(2, 6))
+        self.clock = tk.Label(top, text="--:--", bg=BG, fg=GOLD_LT, font=("Consolas", 12, "bold"))
+        self.clock.pack(side="left")
+        grip = tk.Label(top, text="⋮⋮", bg=BG, fg=MUT, cursor="fleur", font=("Segoe UI", 10, "bold"))
+        grip.pack(side="left", padx=(8, 2))
         grip.bind("<ButtonPress-1>", self._drag_start)
         grip.bind("<B1-Motion>", self._drag)
         grip.bind("<ButtonRelease-1>", self._drag_end)
-        tk.Label(top, text="🍃", bg=PANEL, fg=TXT, font=("Segoe UI Emoji", 9)).pack(side="left")
-        self.clock = tk.Label(top, text="--:--", bg=PANEL, fg="#d9d2ff", font=("Consolas", 10, "bold"))
-        self.clock.pack(side="left", padx=4)
-        self.group_btn = tk.Button(top, text="Grupo", command=lambda: self.toggle("group"), relief="flat", bd=0, bg=PANEL,
-                                   fg=WARN, anchor="w", cursor="hand2", font=("Segoe UI", 9, "bold"), activebackground=BTN_HOT)
+        self.group_btn = tk.Button(top, text="Grupo", command=lambda: self.toggle("group"), relief="flat", bd=0, bg=BG,
+                                   fg=WARN, anchor="w", cursor="hand2", font=("Segoe UI", 8, "bold"), activebackground=BG)
         self.group_btn.pack(side="left", fill="x", expand=True, padx=2)
-        self.btn(top, "+ Chefe", lambda: self.toggle("list")).pack(side="left", padx=2, pady=3)
-        self.btn(top, "⚙", self.open_settings).pack(side="left", padx=2)
-        self.sound_btn = self.btn(top, "🔔", self.toggle_sound)
-        self.sound_btn.pack(side="left", padx=2)
-        self.btn(top, "◐", lambda: self.toggle("opac")).pack(side="left", padx=2)
-        self.btn(top, "✕", self.hide_to_tray, fg="#ff9b9b").pack(side="left", padx=(2, 4))
+        self.btn(top, "＋ Chefe", lambda: self.toggle("list"), fg=GOLD_LT, accent=True).pack(side="left", padx=2)
+        self.btn(top, "🏪", lambda: self.toggle("shop"), icon=True, fg=GOLD_LT).pack(side="left", padx=2)
+        self.btn(top, "⚙", self.open_settings, icon=True, fg=GOLD_LT).pack(side="left", padx=2)
+        self.sound_btn = self.btn(top, "🔔", self.toggle_sound, icon=True, fg=GOLD_LT)
+        self.sound_btn.pack(side="left", padx=3)
+        self.btn(top, "◐", lambda: self.toggle("opac"), icon=True, fg=GOLD_LT).pack(side="left", padx=2)
+        self.btn(top, "▁", self.hide_to_tray, icon=True, fg=MUT).pack(side="left", padx=(3, 0))   # minimizar: volta pelo botão ao lado do recarregar, no mapa-múndi
         self.sound_btn.config(text="🔔" if self.cfg["sound"] else "🔕")
 
     def build_opacity(self):
-        f = self.panel_frame()
-        self.panels["opac"] = f
+        pf = self.panel_frame()
+        self.panels["opac"] = pf
+        f = pf.inner
         tk.Label(f, text="Transparência", bg=PANEL, fg=MUT, font=FONT).pack(side="left", padx=6, pady=5)
         s = tk.Scale(f, from_=35, to=100, orient="horizontal", showvalue=False, length=150, bg=PANEL, fg=TXT,
-                     troughcolor="#2a2540", highlightthickness=0, bd=0, activebackground=ACC, command=self.set_opacity)
+                     troughcolor="#26262d", highlightthickness=0, bd=0, activebackground=ACC, command=self.set_opacity)
         s.set(self.cfg["opacity"])
         s.pack(side="left", padx=6)
 
     def build_group(self):
-        f = self.panel_frame()
-        self.panels["group"] = f
+        pf = self.panel_frame()
+        self.panels["group"] = pf
+        f = pf.inner
         self.group_info = tk.Label(f, text="", bg=PANEL, fg=TXT, font=("Segoe UI", 9), justify="left", anchor="w", wraplength=290)
         self.group_info.pack(fill="x", padx=8, pady=(6, 4))
         row = tk.Frame(f, bg=PANEL)
@@ -211,11 +232,304 @@ class Overlay:
         self.btn(row2, "Entrar com código/link", self.ask_room).pack(side="left", padx=2)
         self.btn(row2, "Sair", self.leave_group, fg="#ff9b9b").pack(side="left", padx=2)
 
+    def build_shop(self):
+        pf = self.panel_frame()
+        self.panels["shop"] = pf
+        self.shop_ignored = set()   # leituras dispensadas com ✕ (ou já resolvidas): não voltam enquanto a loja estiver aberta
+        self.shop_pos, self.shop_mini, self.shop_manual = None, None, False   # shop_manual: ponto marcado à mão (o minimapa só sugere)
+        self.ui = shopui.ShopUI(self, pf.inner, item_icon)
+        self.shop_info, self.shop_diag = self.ui.info, self.ui.diag
+        self.shop_set("", None)
+
+    # ---------- lojas móveis ----------
+    def shop_set(self, mode, text=""):
+        """mode: "" (conta), "collect" (lendo itens) ou "confirm" (resumo). text: mensagem mostrada abaixo."""
+        self.shop_mode = mode
+        if getattr(self, "dock", None):
+            self.dock.refresh_account()
+        if mode == "confirm":
+            self.shop_map_var.set(shop.ALLOWED_MAPS.get(self.shop_map, ""))
+        self.ui.render(note=text or "")
+
+    def shop_job(self, fn, done):
+        """Roda fn() numa thread (rede) e entrega done(resultado, erro) no laço do tk."""
+        def run():
+            try:
+                res, err = fn(), None
+            except shop.ShopError as e:
+                res, err = None, str(e)
+            except Exception as e:
+                res, err = None, f"Erro inesperado ({e.__class__.__name__})."
+            self.shop_q.put(lambda: done(res, err))
+        threading.Thread(target=run, daemon=True).start()
+
+    def connect_account(self):
+        from tkinter import simpledialog
+        v = simpledialog.askstring("Conectar conta", "Código de 8 caracteres de Meu perfil > Overlay no site:", parent=self.root)
+        if not v:
+            return
+        self.shop_info.config(text="Conectando…")
+
+        def done(tok, err):
+            if err:
+                self.shop_info.config(text=err)
+                return
+            self.cfg["shop_token"] = tok
+            self.save_cfg()
+            self.shop_set("", None)
+            self.say("Conta conectada.")
+        self.shop_job(lambda: shop.claim_code(v, self.cfg["client_id"]), done)
+
+    def disconnect_account(self):
+        self.cfg["shop_token"] = ""
+        self.save_cfg()
+        self.shop_set("", None)
+        self.say("Conta desconectada deste computador.")
+
+    def start_register(self):
+        det = self.shopw.detected
+        if not shop.reading_on(self.cfg):
+            self.say("A leitura de lojas está desligada nas Configurações.")
+            return
+        if not det:
+            self.say("Nenhuma loja aberta no jogo.")
+            return
+        mp = self.read_map_now()
+        mid = shop.resolve_map(mp)   # None: o usuário escolhe o mapa na confirmação (só valem os 6 permitidos)
+        owner = det[0]
+        if not owner or not self.shopw.owner_sure:   # leitura incerta: mostra o nome lido num campo editável
+            owner = self.ask_owner(owner)
+            if not owner:
+                return
+        self.shop_owner, self.shop_map, self.shop_items, self.shop_last = owner, mid, [], None
+        self.shop_manual, self.shop_pos = False, None
+        self.shop_ignored.clear()
+        if self.open_panel != "shop":
+            self.toggle("shop")
+        self.shop_set("collect")
+        self.shop_refresh()
+
+    def read_map_now(self):
+        """Mapa lido na hora do registro (a janela da loja aberta não atrapalha: o nome fica no canto esquerdo)."""
+        try:
+            frame = core.grab_client(core.find_window(self.cfg["window_title"]))
+            if frame is not None:
+                self.shop_mini = core.crop_rel(frame, self.cfg.get("minimap_roi") or shop.MINIMAP_ROI)   # posição: casada com o mapa depois
+                self.shop_mini.save(core.USER / "debug_minimapa.png")
+                name, _ = self.scanner.reader.read(frame, self.cfg["map_roi"])
+                if shop.resolve_map(name):
+                    return name
+        except Exception:
+            pass
+        return self.scanner.map_name or ""
+
+    def shop_locate(self):
+        """Estima a posição da loja pelo minimapa (jogador no centro = carrinho da loja) no mapa escolhido, numa thread."""
+        if self.shop_manual:
+            return
+        mid = shop.MAP_IDS.get(self.shop_map_var.get().strip().lower()) or self.shop_map
+        mini = getattr(self, "shop_mini", None)
+        if mini is None or mid not in shop.ALLOWED_MAPS:
+            self.shop_pos = None
+            return
+        self.shop_pos = "calc"
+
+        def done(res, err):
+            if self.shop_manual:
+                return
+            self.shop_pos = res if res and res[2] >= shop.MIN_SCORE else None
+            app.log(f"posição pelo minimapa (mapa {mid}): {res and tuple(round(v, 3) for v in res)}{' erro: ' + err if err else ''}")
+            self.shop_refresh()
+        self.shop_job(lambda: shop.locate_minimap(mini, mid, debug=core.USER / "debug_minimapa_match.png"), done)
+
+    def ask_owner(self, guess=""):
+        from tkinter import simpledialog
+        v = (simpledialog.askstring("Dono da loja", ("Li o dono como “" + guess + "”. Confira e corrija se preciso:") if guess else
+                                    "Não consegui ler o dono no título (“Fulano's … Store”). Digite o nome:",
+                                    initialvalue=guess or self.cfg.get("shop_last_owner", ""), parent=self.root) or "").strip()
+        if not (2 <= len(v) <= 24):
+            return ""
+        self.cfg["shop_last_owner"] = v
+        self.save_cfg()
+        self.shopw.owner, self.shopw.owner_sure = v, True
+        return v
+
+    def shop_fix_owner(self):
+        v = self.ask_owner(self.shop_owner)
+        if v:
+            self.shop_owner = v
+            self.shop_refresh()
+
+    def shop_refresh(self, note=""):
+        if self.shop_mode in ("collect", "confirm"):
+            self.ui.render(note=note)
+
+    def shop_poll(self):
+        """A cada tick: resultados de rede, leitura do painel do item e botão Registrar."""
+        while True:
+            try:
+                self.shop_q.get_nowait()()
+            except queue.Empty:
+                break
+        det = self.shopw.detected if self.cfg.get("shop_token") and shop.reading_on(self.cfg) else None
+        self.shop_diag.config(text=f"Detecção: {self.shopw.reason}" + (chr(10) + f"Último texto lido do título: “{self.shopw.last_text}”" if self.shopw.last_text else ""))
+        self.shop_float(det)
+        on = bool(self.cfg.get("shop_token")) and shop.reading_on(self.cfg)
+        if on and not self.shop_bar_on:
+            self.shop_bar.pack(fill="x", pady=(0, 4), before=self.rows_frame)   # selo de status: sempre visível com a conta conectada
+            self.shop_bar_on = True
+        elif not on and self.shop_bar_on:
+            self.shop_bar.pack_forget()
+            self.shop_bar_on = False
+        if det and not self.shop_btn_on:
+            self.shop_btn.pack(side="left", padx=2, before=self.shop_bar_lab)
+            self.shop_btn_on = True
+        elif not det and self.shop_btn_on and not self.shop_mode:
+            self.shop_btn.pack_forget()
+            self.shop_btn_on = False
+        self.shop_bar_lab.config(text=(f"Loja: detectada ({det[0] or 'dono ?'})" if det else "Loja: procurando…") if on else "",
+                                 fg=OK if det else MUT)
+        if self.shop_mode == "collect":
+            p = self.shopw.panel
+            sig = (p["name"], p["price"], p["stock"]) if p else None
+            if p and shop.read_key(p) in self.shop_ignored:
+                sig = None
+            if det is None and self.shopw.detected is None:
+                self.shop_ignored.clear()   # a janela da loja fechou: o que foi dispensado volta a valer
+            if sig and sig != self.shop_last:
+                self.shop_last = sig
+                if shop.add_item(self.shop_items, p):
+                    self.shop_refresh(f"Lido: {p['name']} — {p['price']} Ryo, estoque {p['stock']}")
+                else:
+                    shop.add_unmatched(self.shop_items, p)
+                    self.shop_refresh(f"Não reconheci “{p['name']}”: toque em “escolher…” (âmbar) para casar o item, ou ✕ para tirar.")
+
+    def shop_float(self, det):
+        """Botão "Registrar loja" flutuante sobre a janela do jogo, logo acima do painel do item (acompanha a janela da loja)."""
+        show = bool(det) and not self.shop_mode and not self.hidden and self.shopw.anchor
+        w = getattr(self, "shop_fl", None)
+        if not show:
+            if w is not None:
+                w.withdraw()
+            return
+        if w is None:
+            w = self.shop_fl = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            tk.Button(w, text="🏪  Registrar loja", command=self.start_register, bg="#2e8b57", fg="white", activebackground="#3aa66a",
+                      activeforeground="white", relief="flat", bd=0, cursor="hand2", font=("Segoe UI", 14, "bold"), padx=20, pady=10, highlightthickness=2, highlightbackground="#ffffff").pack()
+        w.update_idletasks()
+        x, y = self.shopw.anchor
+        w.geometry(f"+{int(x - w.winfo_reqwidth())}+{int(y - w.winfo_reqheight() - 8)}")
+        w.deiconify()
+
+    def shop_finish(self):
+        if not self.shop_items:
+            self.say("Nenhum item lido ainda.")
+            return
+        self.shop_set("confirm")
+        self.shop_locate()
+        self.shop_refresh()
+
+    def shop_pick_point(self):
+        """Painel com o mapa da loja: clique para pôr o ponteiro (clique de novo para mover) e "Salvar ponto"."""
+        mid = shop.MAP_IDS.get(self.shop_map_var.get().strip().lower())
+        if mid not in shop.ALLOWED_MAPS:
+            self.shop_info.config(text="Escolha o mapa da loja na lista antes de marcar o ponto.")
+            return
+        try:
+            from PIL import Image, ImageTk
+            from bosstimer import oremap
+            im = Image.open(oremap._fetch_file(f"mundo/mapas/{mid}.webp")).convert("RGBA")
+        except Exception as e:
+            self.shop_info.config(text=f"Não consegui carregar o mapa ({e.__class__.__name__}). Use o botão do site depois de enviar.")
+            return
+        bg = Image.new("RGBA", im.size, (16, 16, 20, 255))
+        bg.alpha_composite(im)
+        sc = min(1.0, (self.root.winfo_screenheight() - 170) / bg.height, (self.root.winfo_screenwidth() - 80) / bg.width)
+        W, H = int(bg.width * sc), int(bg.height * sc)
+        photo = ImageTk.PhotoImage(bg.convert("RGB").resize((W, H), Image.LANCZOS))
+        win = tk.Toplevel(self.root)
+        win.title("Marcar a loja no mapa")
+        win.attributes("-topmost", True)
+        win.configure(bg=BG)
+        sug = self.shop_pos if isinstance(self.shop_pos, tuple) else None
+        pt = {"xy": (sug[0], sug[1]) if sug else None, "sug": bool(sug) and not self.shop_manual}
+        lab = tk.Label(win, text="", bg=BG, fg=GOLD_LT, font=("Segoe UI", 10, "bold"), anchor="w")
+        lab.pack(fill="x", padx=8, pady=(6, 2))
+        cv = tk.Canvas(win, width=W, height=H, highlightthickness=0, bd=0, cursor="crosshair")
+        cv.pack(padx=8)
+        cv.create_image(0, 0, image=photo, anchor="nw")
+        cv.photo = photo
+
+        def draw():
+            cv.delete("ptr")
+            if pt["xy"]:
+                x, y = pt["xy"][0] * W, pt["xy"][1] * H
+                col = "#ffd400" if pt["sug"] else "#ff2d2d"
+                cv.create_oval(x - 9, y - 9, x + 9, y + 9, outline="#000000", width=4, tags="ptr")
+                cv.create_oval(x - 9, y - 9, x + 9, y + 9, outline=col, width=2, tags="ptr")
+                cv.create_line(x - 15, y, x + 15, y, fill=col, width=2, tags="ptr")
+                cv.create_line(x, y - 15, x, y + 15, fill=col, width=2, tags="ptr")
+            lab.config(text=("Sugestão do minimapa (amarelo): clique para ajustar." if pt["sug"] else
+                             "Ponto marcado (vermelho). Clique de novo para mover." if pt["xy"] else "Clique no mapa onde fica a loja."))
+            save.config(state="normal" if pt["xy"] else "disabled")
+
+        def click(e):
+            pt["xy"] = (min(1.0, max(0.0, e.x / W)), min(1.0, max(0.0, e.y / H)))
+            pt["sug"] = False
+            draw()
+
+        def do_save():
+            if pt["xy"]:
+                self.shop_pos, self.shop_manual = (pt["xy"][0], pt["xy"][1], 1.0), True
+                self.shop_refresh()
+            win.destroy()
+        row = tk.Frame(win, bg=BG)
+        row.pack(fill="x", padx=8, pady=6)
+        save = tk.Button(row, text="Salvar ponto", command=do_save, bg="#2e8b57", fg="white", relief="flat", font=("Segoe UI", 11, "bold"), padx=14, pady=4)
+        save.pack(side="left")
+        tk.Button(row, text="Cancelar", command=win.destroy, bg=CARD2, fg=TXT, relief="flat", padx=10, pady=4).pack(side="left", padx=6)
+        cv.bind("<Button-1>", click)
+        draw()
+
+    def shop_cancel(self):
+        self.shop_items, self.shop_last = [], None
+        self.shop_ignored.clear()
+        self.shop_set("", None)
+
+    def shop_send(self):
+        if not shop.reading_on(self.cfg):
+            self.shop_info.config(text="A leitura de lojas está desligada nas Configurações: nada foi enviado.")
+            return
+        if any(x["game_item_id"] is None for x in self.shop_items):
+            self.shop_info.config(text="Há itens em âmbar sem casar: use “escolher…” ou ✕ antes de enviar.")
+            return
+        mid = shop.MAP_IDS.get(self.shop_map_var.get().strip().lower())
+        if mid not in shop.ALLOWED_MAPS:
+            self.shop_info.config(text="Escolha o mapa da loja na lista (Leaf, Mist, Sand, Takumi, Asoki ou Northern Asoki) antes de enviar.")
+            return
+        self.shop_map = mid
+        tok, owner, its = self.cfg.get("shop_token"), self.shop_owner, shop.payload_items(self.shop_items)
+        self.shop_info.config(text="Enviando…")
+
+        def done(res, err):
+            if err:
+                self.shop_info.config(text=err + "\n(Os itens lidos continuam aqui: use Voltar ou tente de novo.)")
+                return
+            msg = res[1]
+            self.shop_items, self.shop_last = [], None
+            self.shop_set("", msg)
+            self.say(msg, 7000)
+        sp = self.shop_pos if self.shop_manual and isinstance(self.shop_pos, tuple) else None   # só vale o ponto marcado à mão
+        self.shop_job(lambda: shop.report_shop(tok, owner, mid, its, sp and sp[0], sp and sp[1], enabled=shop.reading_on(self.cfg)), done)
+
     def build_list(self):
-        f = self.panel_frame()
-        self.panels["list"] = f
+        pf = self.panel_frame()
+        self.panels["list"] = pf
+        f = pf.inner
         self.search = tk.StringVar()
-        e = tk.Entry(f, textvariable=self.search, bg="#161830", fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
+        e = tk.Entry(f, textvariable=self.search, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
                      highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACC)
         e.pack(fill="x", padx=6, pady=(6, 3))
         self.search.trace_add("write", lambda *_: self.fill_list())
@@ -270,7 +584,7 @@ class Overlay:
             self.open_panel = None
             return
         self.open_panel = name
-        self.panels[name].pack(fill="x", pady=(0, 4), after=self.box.winfo_children()[0])
+        self.panels[name].pack(fill="x", pady=(0, 4), after=self.top_bar)
         if name == "group":
             self.refresh_group()
         if name == "list":
@@ -437,35 +751,43 @@ class Overlay:
         for t in snap:
             k = t["key"]
             mine = t.get("src") == self.cfg["client_id"]
-            card = tk.Frame(self.rows_frame, bg=PANEL, highlightthickness=1, highlightbackground=BORDER)
+            card = RFrame(self.rows_frame, fill=PANEL, outline=BORDER, radius=12, padx=4, pady=4)
             card.boss_id = t["boss_id"]
             card.pack(fill="x", pady=2)
-            side = tk.Frame(card, bg=MEU if mine else ACC, width=3)
-            side.pack(side="left", fill="y")
-            body = tk.Frame(card, bg=PANEL)
-            body.pack(side="left", fill="x", expand=True)
-            top = tk.Frame(body, bg=PANEL)
-            top.pack(fill="x", padx=6, pady=(3, 0))
-            tk.Label(top, image=icon(t["boss_id"], self.px(32)), bg=PANEL).pack(side="left", padx=(0, 6))
-            names = tk.Frame(top, bg=PANEL)
+            ci = card.inner
+            box = self.px(36)
+            ico = RFrame(ci, fill=BOX, outline=MEU if mine else BORDER, radius=10, fixed=(box, box))
+            ico.pack(side="left", padx=(0, 7))
+            tk.Label(ico.inner, image=icon(t["boss_id"], self.px(28)), bg=BOX, bd=0).pack(expand=True)
+            names = tk.Frame(ci, bg=PANEL)
             names.pack(side="left", fill="x", expand=True)
-            tk.Label(names, text=t["name"], bg=PANEL, fg=TXT, font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x")
+            tk.Label(names, text=t["name"], bg=PANEL, fg=TXT, font=("Segoe UI", 10, "bold"), anchor="w").pack(fill="x")
             tk.Label(names, text=t["map"] or "mapa desconhecido", bg=PANEL, fg=MUT, font=("Segoe UI", 8), anchor="w").pack(fill="x")
-            time_lab = tk.Label(top, text="", bg=PANEL, fg=TXT, font=MONO, width=7, anchor="e")
-            time_lab.pack(side="left", padx=4)
-            acts = tk.Frame(top, bg=PANEL)
+            track = tk.Frame(names, bg="#26262d", height=4)
+            track.pack(fill="x", pady=(3, 0))
+            fill = tk.Frame(track, bg=ACC, height=4)
+            fill.place(x=0, y=0, relheight=1, relwidth=0)
+            right = tk.Frame(ci, bg=PANEL)
+            right.pack(side="left", padx=(6, 5))
+            state_lab = tk.Label(right, text="", bg=PANEL, fg=MUT, font=("Segoe UI", 7, "bold"), anchor="e")
+            state_lab.pack(anchor="e")
+            time_lab = tk.Label(right, text="", bg=PANEL, fg=TXT, font=MONO, width=6, anchor="e")
+            time_lab.pack(anchor="e")
+            acts = tk.Frame(ci, bg=PANEL)
             acts.pack(side="left")
             running = t["state"] == "running" and t["respawn_at"] > time.time()
             if running:
-                self.btn(acts, "II", lambda k=k: self._act(self.timers.pause, k)).pack(side="left", padx=1)
+                self.btn(acts, "II", lambda k=k: self._act(self.timers.pause, k), icon=True, size=22, fg=GOLD_LT).pack(pady=(0, 2))
             else:
-                self.btn(acts, "▶", lambda k=k: self._act(self.timers.play, k), fg=OK).pack(side="left", padx=1)
-            self.btn(acts, "✕", lambda k=k: self._act(self.timers.remove, k), fg="#ff9b9b").pack(side="left", padx=1)
-            track = tk.Frame(body, bg="#2a2540", height=3)
-            track.pack(fill="x", pady=(3, 0))
-            fill = tk.Frame(track, bg=ACC, height=3)
-            fill.place(x=0, y=0, relheight=1, relwidth=0)
-            self.rows[k] = {"card": card, "time": time_lab, "fill": fill, "side": side, "mine": mine}
+                self.btn(acts, "▶", lambda k=k: self._act(self.timers.play, k), icon=True, size=22, fg=OK).pack(pady=(0, 2))
+            self.btn(acts, "✕", lambda k=k: self._act(self.timers.remove, k), icon=True, size=22, fg="#ff9b9b").pack()
+            self.rows[k] = {"card": card, "time": time_lab, "state": state_lab, "fill": fill, "mine": mine, "out": None}
+        fit_all(self.shell)
+
+    def _outline(self, w, color):
+        if w["out"] != color:   # só redesenha quando a cor muda
+            w["out"] = color
+            w["card"].recolor(outline=color)
 
     def paint_rows(self, snap, now):
         for t in snap:
@@ -474,31 +796,35 @@ class Overlay:
                 continue
             base = MEU if w["mine"] else ACC
             if t["state"] == "seen":
-                w["time"].config(text="avistado", fg=WARN, font=("Segoe UI", 9, "bold"))
+                w["state"].config(text="AVISTADO", fg=WARN)
+                w["time"].config(text="—", fg=WARN, font=MONO)
                 w["fill"].place(relwidth=0)
-                w["card"].config(highlightbackground=BORDER)
+                self._outline(w, BORDER)
             elif t["state"] == "paused":
+                w["state"].config(text="PAUSADO", fg=MUT)
                 w["time"].config(text=hhmmss(t["remaining"]), fg=MUT, font=MONO)
                 tot = t.get("respawn_s") or 1
                 w["fill"].place(relwidth=max(0, min(1, 1 - t["remaining"] / tot))); w["fill"].config(bg=MUT)
-                w["card"].config(highlightbackground=BORDER)
+                self._outline(w, BORDER)
             else:
                 left = t["respawn_at"] - now
                 tot = t.get("respawn_s") or max(1, t["respawn_at"] - t["died_at"])
                 if left <= 0:
                     on = int(now * 2) % 2 == 0
-                    w["time"].config(text="NASCEU", fg=OK, font=("Segoe UI", 9, "bold"))
+                    w["state"].config(text="NASCEU", fg=OK)
+                    w["time"].config(text="00:00", fg=OK, font=MONO)
                     w["fill"].place(relwidth=1); w["fill"].config(bg=OK)
-                    w["card"].config(highlightbackground=OK if on else BORDER)
+                    self._outline(w, OK if on else BORDER)
                     k = (t["key"], t["respawn_at"])
                     if k not in self.alerted:
                         self.alerted.add(k)
                         threading.Thread(target=self.beep, daemon=True).start()
                 else:
                     near = left <= self.cfg['near_seconds']
+                    w["state"].config(text="QUASE" if near else "FALTAM", fg=WARN if near else MUT)
                     w["time"].config(text=hhmmss(left), fg=WARN if near else TXT, font=MONO)
                     w["fill"].place(relwidth=max(0, min(1, 1 - left / tot))); w["fill"].config(bg=WARN if near else base)
-                    w["card"].config(highlightbackground="#a8844a" if near else BORDER)
+                    self._outline(w, WARN if near else BORDER)
 
     # ---------- teclas: drops do boss e info do item (Shift por padrão, configurável) ----------
     KEYS = {"shift": 0x10, "ctrl": 0x11, "alt": 0x12}
@@ -543,7 +869,7 @@ class Overlay:
                 pystray.MenuItem("Configurações", lambda: self.cmds.put("settings")),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("Sair do programa", lambda: self.cmds.put("quit")))
-            self.tray = pystray.Icon("NinBossTimer", img, "Nin Boss Timer", menu)
+            self.tray = pystray.Icon("NinHubOverlay", img, "Nin Hub Overlay", menu)
             self.tray.run_detached()
         except Exception:
             self.tray = None   # sem bandeja o programa continua funcionando (Insert e o ✕ ainda escondem/mostram)
@@ -600,6 +926,12 @@ class Overlay:
             if down and not self.toggle_was_down:
                 self.toggle_window()
             self.toggle_was_down = down
+            ovk = self.TOGGLE_KEYS.get(self.cfg.get("oremap_key", "f9"))
+            odown = bool(ovk and core.user32.GetAsyncKeyState(ovk) & 0x8000)
+            if odown and not self.ore_was_down:
+                on = self.oremap.toggle()
+                self.say("Minérios no mapa-múndi: " + ("ligado — abra o mapa (" + self.oremap.status + ")" if on else "desligado"), 4000)
+            self.ore_was_down = odown
             if self.hidden:
                 self.root.after(80, self.poll_keys)
                 return
@@ -646,8 +978,6 @@ class Overlay:
         f = tk.Frame(t, bg=PANEL, highlightthickness=1, highlightbackground=ACC)
         f.pack()
         t.update_idletasks()
-        if self.cfg.get("hide_from_capture"):
-            core.hide_from_capture(core.user32.GetParent(t.winfo_id()) or t.winfo_id())
         return t, f
 
     def place_tip(self, t, x, y, prefer_left=False):
@@ -766,7 +1096,6 @@ class Overlay:
     def apply_settings(self, rebuild=False):
         c = self.cfg
         self.root.attributes("-topmost", c["topmost"], "-alpha", c["opacity"] / 100)
-        core.hide_from_capture(core.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id(), bool(c.get("hide_from_capture")))
         self.sound_btn.config(text="🔔" if c["sound"] else "🔕")
         if rebuild:
             self.sc = max(0.5, c["ui_scale"] / 100)
@@ -777,118 +1106,8 @@ class Overlay:
         self.save_cfg()
 
     def open_settings(self):
-        if self.settings is not None and self.settings.winfo_exists():
-            self.settings.lift()
-            return
-        c = self.cfg
-        w = self.settings = tk.Toplevel(self.root)
-        w.title("Boss Timer · Configurações")
-        w.configure(bg=PANEL)
-        w.attributes("-topmost", True)
-        w.resizable(False, False)
-        w.geometry(f"+{self.root.winfo_x() + 40}+{self.root.winfo_y() + 40}")
-        w.bind("<Destroy>", lambda e: self.root.after(50, self.update_masks))
-        pad = {"padx": 12, "pady": 3}
-
-        def section(text):
-            tk.Label(w, text=text, bg=PANEL, fg=ACC, font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=12, pady=(10, 2))
-
-        def slider(label, key, lo, hi, step, rebuild=False):
-            row = tk.Frame(w, bg=PANEL)
-            row.pack(fill="x", **pad)
-            tk.Label(row, text=label, bg=PANEL, fg=TXT, font=FONT, width=24, anchor="w").pack(side="left")
-            val = tk.Label(row, text=f"{c[key]}%", bg=PANEL, fg=MUT, font=FONT, width=5)
-            sc = tk.Scale(row, from_=lo, to=hi, resolution=step, orient="horizontal", showvalue=False, length=170, bg=PANEL, fg=TXT,
-                          troughcolor="#2a2540", highlightthickness=0, bd=0, activebackground=ACC)
-            sc.set(c[key])
-            sc.pack(side="left")
-            val.pack(side="left", padx=6)
-
-            def changed(v):
-                c[key] = int(float(v))
-                val.config(text=f"{c[key]}%")
-                if not rebuild:     # o tamanho só é aplicado ao soltar (reconstruir a janela a cada pixel pesa)
-                    self.apply_settings()
-            sc.config(command=changed)
-            if rebuild:
-                sc.bind("<ButtonRelease-1>", lambda e: self.apply_settings(rebuild=True))
-
-        def check(label, key):
-            var = tk.BooleanVar(value=bool(c[key]))
-
-            def changed():
-                c[key] = var.get()
-                self.apply_settings()
-            tk.Checkbutton(w, text=label, variable=var, command=changed, bg=PANEL, fg=TXT, selectcolor=BTN, activebackground=PANEL,
-                           activeforeground=TXT, font=FONT, anchor="w").pack(fill="x", **pad)
-
-        def choice(label, key, options):
-            row = tk.Frame(w, bg=PANEL)
-            row.pack(fill="x", **pad)
-            tk.Label(row, text=label, bg=PANEL, fg=TXT, font=FONT, width=46, anchor="w").pack(side="left")
-            names = {v: n for n, v in options}
-            var = tk.StringVar(value=names.get(c[key], options[0][0]))
-            m = tk.OptionMenu(row, var, *[n for n, _ in options])
-            m.config(bg=BTN, fg=TXT, activebackground=BTN_HOT, activeforeground=TXT, relief="flat", highlightthickness=1,
-                     highlightbackground=BORDER, font=FONT, width=12)
-            m["menu"].config(bg=BTN, fg=TXT, font=FONT)
-            m.pack(side="right")
-
-            def changed(*_):
-                c[key] = dict(options)[var.get()]
-                self.apply_settings()
-            var.trace_add("write", changed)
-
-        def spin(label, get, setter, lo, hi):
-            row = tk.Frame(w, bg=PANEL)
-            row.pack(fill="x", **pad)
-            tk.Label(row, text=label, bg=PANEL, fg=TXT, font=FONT, width=46, anchor="w").pack(side="left")
-            var = tk.StringVar(value=str(get()))
-            tk.Spinbox(row, from_=lo, to=hi, textvariable=var, width=5, bg="#161830", fg=TXT, buttonbackground=BTN,
-                       relief="flat", insertbackground=TXT, font=FONT).pack(side="right")
-            var.trace_add("write", lambda *_: setter(var.get()))
-
-        section("Aparência")
-        slider("Tamanho do programa", "ui_scale", 60, 160, 5, rebuild=True)
-        slider("Transparência", "opacity", 35, 100, 5)
-        check("Janela sempre por cima do jogo", "topmost")
-        check("Mostrar a vida do boss selecionado", "show_live")
-        check("Esconder o programa de prints e gravações", "hide_from_capture")
-        section("Teclas (segure sobre o alvo)")
-        keys = [("Shift", "shift"), ("Ctrl", "ctrl"), ("Alt", "alt"), ("Desligado", "off")]
-        choice("Ver drops de um boss do programa", "drops_key", keys)
-        choice("Ver info de um item do jogo (mouse sobre o item)", "item_key", keys)
-        choice("Idioma da descrição do item", "info_lang", [("Português", "pt"), ("English", "en")])
-        choice("Mostrar/esconder a janelinha", "toggle_key", [("Insert", "insert"), ("Home", "home"), ("End", "end"), ("Pause", "pause"),
-                                                              ("F8", "f8"), ("F9", "f9"), ("F10", "f10"), ("F11", "f11"), ("F12", "f12"),
-                                                              ("Só pela bandeja", "off")])
-        check("Abrir já escondido na bandeja do relógio", "start_hidden")
-        section("Timer e avisos")
-        check("Som quando o boss nasce", "sound")
-
-        def set_near(v):
-            if v.isdigit():
-                c["near_seconds"] = max(5, min(900, int(v)))
-                self.save_cfg()
-        spin("Avisar “quase” (âmbar) faltando (segundos)", lambda: c["near_seconds"], set_near, 5, 900)
-        tk.Label(w, text="Começar o timer quando a barra do boss chegar a (%), conforme a vida dele:", bg=PANEL, fg=MUT,
-                 font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=12, pady=(6, 0))
-        for idx, (hp, _) in enumerate(c["trigger_points"]):
-            def getter(i=idx):
-                return round(c["trigger_points"][i][1] * 100)
-
-            def setter(v, i=idx):
-                if v.isdigit() and 1 <= int(v) <= 100:
-                    c["trigger_points"][i][1] = int(v) / 100
-                    self.save_cfg()
-            spin(f"Boss com até {hp:,} de vida".replace(",", "."), getter, setter, 1, 100)
-        row = tk.Frame(w, bg=PANEL)
-        row.pack(fill="x", padx=12, pady=(10, 10))
-        self.btn(row, "Testar som", lambda: threading.Thread(target=self.beep, daemon=True).start()).pack(side="left", padx=2)
-        self.btn(row, "Abrir pasta dos dados", lambda: __import__("os").startfile(str(core.USER))).pack(side="left", padx=2)
-        self.btn(row, "Restaurar padrões", self.reset_settings, fg=WARN).pack(side="left", padx=2)
-        self.btn(row, "Fechar", w.destroy, bold=True).pack(side="right", padx=2)
-        self.btn(row, "Sair do programa", self.quit_app, fg="#ff9b9b").pack(side="right", padx=2)
+        """A configuração dos bosses mora na janela de configurações do mapa-múndi (aba "Bosses")."""
+        self.dock.open_settings("boss")
 
     def reset_settings(self):
         keep = {"room", "client_id", "pos", "window_title", "map_roi", "boss_roi", "bar_full_frac"}
@@ -896,15 +1115,13 @@ class Overlay:
             if k not in keep:
                 self.cfg[k] = json.loads(json.dumps(v))
         self.apply_settings(rebuild=True)
-        if self.settings is not None:
-            self.settings.destroy()
-            self.settings = None
         self.say("Configurações restauradas para o padrão.")
 
     # ---------- laço ----------
     def tick(self):
         now = time.time()
         self.update_masks()
+        self.shop_poll()
         self.clock.config(text=time.strftime("%H:%M"))
         snap = self.timers.snapshot()
         sig = [(t["key"], t["state"], t["respawn_at"] > now, t.get("src")) for t in snap]
@@ -912,6 +1129,17 @@ class Overlay:
             self.row_sig = sig
             self.build_rows(snap)
         self.paint_rows(snap, now)
+        fit_all(self.shell)   # a janela cresce/encolhe com o conteúdo (RFrame não avisa sozinho)
+        try:   # a janela ficou mais larga: não deixa passar do canto direito da tela
+            x, y, w = self.root.winfo_x(), self.root.winfo_y(), self.root.winfo_width()
+            sw = self.root.winfo_screenwidth()
+            if w > 50 and x + w > sw - 4 and not self.hidden:
+                nx = max(0, sw - w - 8)
+                self.root.geometry(f"+{nx}+{y}")
+                self.cfg["pos"] = f"+{nx}+{y}"
+                self.save_cfg()
+        except Exception:
+            pass
         if snap:
             self.empty.pack_forget()
         else:
@@ -931,10 +1159,10 @@ class Overlay:
             self.live_fill.place(relwidth=pn["ratio"])
             self.live_fill.config(bg=OK if pn["fired"] else ACC)
             if not self.live_frame_visible:
-                self.live.pack(fill="x", pady=(0, 2), before=self.rows_frame)
+                self.live_card.pack(fill="x", pady=(0, 6), before=self.rows_frame)
                 self.live_frame_visible = True
         elif self.live_frame_visible:
-            self.live.pack_forget()
+            self.live_card.pack_forget()
             self.live_frame_visible = False
         code = self.code()
         if code:

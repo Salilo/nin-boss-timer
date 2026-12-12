@@ -7,3 +7,13 @@ config.json
 timers.json
 bosstimer.log
 debug/
+worldlayout.json
+oremap-cache/
+debug_*.png
+debug_*.txt
+tools/
+tools/*.json
+!tools/layout-mundo.json
+tools/mosaico.png
+spike/
+tests_*.py

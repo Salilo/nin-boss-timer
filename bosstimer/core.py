@@ -7,7 +7,15 @@ from PIL import Image, ImageGrab
 
 FROZEN = getattr(sys, "frozen", False)
 ROOT = Path(sys._MEIPASS) if FROZEN else Path(__file__).resolve().parents[1]   # dados do programa (somente leitura)
-USER = (Path(os.environ.get("APPDATA", str(Path.home()))) / "NinBossTimer") if FROZEN else ROOT   # config, timers e log
+USER = (Path(os.environ.get("APPDATA", str(Path.home()))) / "NinHubOverlay") if FROZEN else ROOT   # config, timers e log
+if FROZEN and not USER.exists():   # o programa se chamava Nin Boss Timer: leva a configuração e os timers da pasta antiga
+    _old = USER.parent / "NinBossTimer"
+    if _old.is_dir():
+        try:
+            import shutil
+            shutil.copytree(_old, USER)
+        except Exception:
+            pass
 USER.mkdir(parents=True, exist_ok=True)
 user32 = ctypes.windll.user32
 try:
@@ -84,7 +92,7 @@ def hide_from_capture(tk_hwnd, on=True):
 _engine = None
 
 
-async def _ocr(im):
+async def _ocr(im, boxes=False):
     global _engine
     from winsdk.windows.media.ocr import OcrEngine
     from winsdk.windows.globalization import Language
@@ -99,12 +107,26 @@ async def _ocr(im):
     bmp = SoftwareBitmap.create_copy_from_buffer(dw.detach_buffer(), BitmapPixelFormat.BGRA8, im.width, im.height,
                                                  BitmapAlphaMode.PREMULTIPLIED)
     res = await _engine.recognize_async(bmp)
+    if boxes:
+        out = []
+        for ln in res.lines:
+            rs = [w.bounding_rect for w in ln.words]
+            if rs:
+                x0, y0 = min(r.x for r in rs), min(r.y for r in rs)
+                out.append((ln.text, (x0, y0, max(r.x + r.width for r in rs) - x0, max(r.y + r.height for r in rs) - y0)))
+        return out
     return [ln.text for ln in res.lines]
 
 
 def ocr_lines(im, upscale=3):
     big = im.resize((im.width * upscale, im.height * upscale), Image.LANCZOS)
     return asyncio.run(_ocr(big))
+
+
+def ocr_boxes(im, upscale=2):
+    """[(texto, (x, y, largura, altura))] por linha, com a caixa em pixels da imagem original."""
+    big = im.resize((im.width * upscale, im.height * upscale), Image.LANCZOS)
+    return [(t, tuple(v / upscale for v in b)) for t, b in asyncio.run(_ocr(big, True))]
 
 
 def crop_rel(frame, roi):

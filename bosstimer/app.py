@@ -33,6 +33,11 @@ DEFAULTS = {
     "scan_interval": 1.0,
     "map_interval": 3.0,
     "sound": True,
+    "oremap_key": "f9",               # liga/desliga os minérios sobre o mapa-múndi do jogo (f8..f12, insert, home, end, pause ou off)
+    "oremap_auto": True,              # overlay do mapa-múndi sempre ligado (aparece sozinho quando o mapa abre no jogo)
+    "layer_ores": True,               # camadas visíveis no mapa-múndi
+    "layer_mobs": True,
+    "oremap_zoom": 4.0,               # px por tile do mapa-múndi do jogo (abre sempre no mesmo zoom)
     "toggle_key": "insert",           # mostra/esconde a janelinha (insert, home, end, pause, f8..f12 ou off)
     "start_hidden": False,            # abre já escondido na bandeja do relógio
     "ui_scale": 100,                  # tamanho da janelinha (%)
@@ -43,8 +48,10 @@ DEFAULTS = {
     "info_lang": "pt",                # idioma da descrição do item: pt ou en
     "near_seconds": 60,               # faltando menos que isto o timer fica âmbar
     "opacity": 88,                    # transparência da janelinha (35 a 100)
+    "shop_token": "",                 # segredo da conta do site (Conectar conta); nunca vai para o log
+    "shop_title_roi": None,           # região do título da loja (x, y, largura, altura em frações da janela); None = janela toda
+    "shop_panel_roi": None,           # região do painel do item selecionado; None = janela toda
     "pos": "+40+200",
-    "hide_from_capture": False,       # True = a janelinha não aparece em prints/capturas (nem na leitura do overlay)
 }
 
 
@@ -233,6 +240,22 @@ def calibrate(cfg, bosses, maps):
     print("nome no painel:", core.read_boss_name(frame, cfg["boss_roi"], names))
 
 
+def calibrate_shop(cfg):
+    """Salva debug/loja.png e mostra o que o OCR leu da loja aberta (para ajustar shop_title_roi / shop_panel_roi)."""
+    from bosstimer import items, shop
+    (core.USER / "debug").mkdir(exist_ok=True)
+    frame = core.grab_client(core.find_window(cfg["window_title"]))
+    if frame is None:
+        print("Janela do jogo não encontrada/minimizada.")
+        return
+    frame.save(core.USER / "debug" / "loja.png")
+    r = shop.read_frame(frame, cfg, items.ItemIndex())
+    open(core.USER / "debug" / "loja_ocr.txt", "w", encoding="utf-8").write(chr(10).join(r["lines"]))
+    print("linhas lidas:", *r["lines"], sep=chr(10) + "  ")
+    print("detecção:", r["reason"], "| título:", repr(r["title"]), "| dono:", r["owner"], "| âncora:", r["anchor"])
+    print("painel:", r["panel"] and {k: v for k, v in r["panel"].items() if k != "item"})
+
+
 def selftest(maps):
     """Confere se o OCR do Windows funciona neste computador (escreve o resultado em bosstimer.log)."""
     from PIL import Image, ImageDraw, ImageFont
@@ -254,6 +277,8 @@ def main():
     bosses, maps = load_data()
     if "--calibrate" in sys.argv:
         calibrate(cfg, bosses, maps)
+    elif "--loja" in sys.argv:
+        calibrate_shop(cfg)
     elif "--selftest" in sys.argv:
         selftest(maps)
     else:
